@@ -69,7 +69,7 @@ class Forecaster:
         rows = [{**h} for h in historique] + [{**p, TARGET: np.nan} for p in previsions]
         df = pd.DataFrame(rows)
         idx = pd.DatetimeIndex(pd.to_datetime(df.pop("datetime"), utc=True))
-        steps = np.diff(idx.asi8) / 3.6e12  # en heures
+        steps = np.diff(idx.to_numpy()) / np.timedelta64(1, "h")  # en heures, quelle que soit l'unité
         if len(steps) and not np.all(steps == 1):
             k = int(np.flatnonzero(steps != 1)[0])
             raise InputError(f"les heures doivent se suivre sans trou ni doublon (rupture après {idx[k]})")

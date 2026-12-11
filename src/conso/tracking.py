@@ -43,7 +43,8 @@ def setup(experiment: str = EXPERIMENT):
         os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
     )
     if mlflow.get_experiment_by_name(experiment) is None:
-        mlflow.create_experiment(experiment, artifact_location=(ROOT / "mlartifacts").as_uri())
+        artifacts = Path(os.environ.get("CONSO_MLFLOW_ARTIFACTS", ROOT / "mlartifacts"))
+        mlflow.create_experiment(experiment, artifact_location=artifacts.as_uri())
     mlflow.set_experiment(experiment)
     return mlflow
 

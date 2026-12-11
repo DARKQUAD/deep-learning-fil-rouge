@@ -8,6 +8,7 @@ dependencies = [
   "numpy>=1.26",
   "pandas>=2.1",
   "holidays>=0.50",
+  "duckdb>=1.1",
 ]
 
 [project.optional-dependencies]

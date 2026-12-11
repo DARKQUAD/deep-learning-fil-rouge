@@ -1,0 +1,28 @@
+# Airflow local, gratuit : `docker compose up -d --build` puis http://localhost:8080 (sans mot de passe,
+# usage local uniquement). Le dépôt est monté dans /opt/projet : DAG, code, données, entrepôt DuckDB.
+services:
+  airflow:
+    build: .
+    image: conso-airflow:3.4.0
+    command: standalone
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/projet/airflow/dags
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      PYTHONPATH: /opt/projet/src
+      CONSO_VENV_ML: /home/airflow/venv-ml/bin/python
+      CONSO_DB: /opt/projet/data/entrepot.duckdb
+      CONSO_MODELS_DIR: /opt/projet/models_airflow
+      MLFLOW_TRACKING_URI: sqlite:////opt/projet/airflow/mlflow-airflow.db
+      CONSO_MLFLOW_ARTIFACTS: /opt/projet/airflow/mlartifacts
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    volumes:
+      - ..:/opt/projet
+      - airflow-home:/opt/airflow
+    restart: unless-stopped
+
+volumes:
+  airflow-home:

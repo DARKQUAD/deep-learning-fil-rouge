@@ -20,3 +20,8 @@ lightning_logs/
 .venv-agnext/
 *.db-journal
 models/build_info.json
+models_airflow/
+airflow/mlflow-airflow.db
+data/entrepot.duckdb
+data/entrepot.duckdb.wal
+airflow/mlartifacts/
