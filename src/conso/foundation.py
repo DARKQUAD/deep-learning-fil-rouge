@@ -110,3 +110,82 @@ class TimestralZeroShot(Forecaster):
         med = fc.median
         med = med.detach().cpu().numpy() if hasattr(med, "detach") else np.asarray(med)
         return med.reshape(-1)[-H:].astype(np.float64)
+
+
+@lru_cache(maxsize=2)
+def _tirex2(model_id: str):
+    import os
+
+    os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")  # torch.compile/Triton indisponible sous Windows
+    import torch
+    from tirex2 import load_model
+
+    return load_model(model_id, device="cuda" if torch.cuda.is_available() else "cpu")
+
+
+@lru_cache(maxsize=2)
+def _t0(model_id: str):
+    import torch
+    from t0.torch.model.model import T0Forecaster
+
+    return T0Forecaster.from_pretrained(model_id).eval().to("cuda" if torch.cuda.is_available() else "cpu")
+
+
+class _ArrayZeroShot(Forecaster):
+    """Base des modèles qui prennent des tableaux : contexte (T,) et covariables (C, T + 24)."""
+
+    default_id = ""
+
+    def __init__(
+        self,
+        model_id: str | None = None,
+        context_hours: int = 2048,
+        use_covariates: bool = True,
+        name: str | None = None,
+    ):
+        self.model_id = model_id or self.default_id
+        self.context_hours, self.use_covariates = context_hours, use_covariates
+        short = self.model_id.split("/")[-1]
+        self.name = name or f"{short} zéro-shot" + ("" if use_covariates else " sans covariables")
+
+    def _arrays(self, frame: pd.DataFrame, start: int) -> tuple[np.ndarray, np.ndarray | None]:
+        a = max(0, start - self.context_hours)
+        context = frame[TARGET].to_numpy(np.float32)[a:start]
+        cov = frame[COVARIATES].to_numpy(np.float32)[a : start + H].T if self.use_covariates else None
+        return context, cov
+
+
+class TiRex2ZeroShot(_ArrayZeroShot):
+    """TiRex-2 (NX-AI, xLSTM récurrent), covariables futures connues, quantile 0,5 parmi 9."""
+
+    default_id = "NX-AI/TiRex-2"
+
+    def fit(self, train: pd.DataFrame) -> None:
+        self.model = _tirex2(self.model_id)
+
+    def predict(self, frame: pd.DataFrame, start: int) -> np.ndarray:
+        import torch
+        from tirex2 import TimeseriesType
+
+        context, cov = self._arrays(frame, start)
+        ts = TimeseriesType(
+            target=torch.from_numpy(context)[None],
+            past_covariates=None,
+            future_covariates=None if cov is None else torch.from_numpy(cov),
+        )
+        q = self.model.forecast([ts], prediction_length=H, output_type="numpy")[0]  # (1, 9, 24)
+        return np.asarray(q)[0, q.shape[1] // 2].astype(np.float64)
+
+
+class T0ZeroShot(_ArrayZeroShot):
+    """T0 (The Forecasting Company, t0-gamma), covariables connues sur le contexte et l'horizon."""
+
+    default_id = "theforecastingcompany/t0-gamma"
+
+    def fit(self, train: pd.DataFrame) -> None:
+        self.model = _t0(self.model_id)
+
+    def predict(self, frame: pd.DataFrame, start: int) -> np.ndarray:
+        context, cov = self._arrays(frame, start)
+        f = self.model.predict(context[None], H, future_covariates=None if cov is None else cov[None])
+        return f.median.detach().cpu().numpy().reshape(-1)[-H:].astype(np.float64)

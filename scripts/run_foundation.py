@@ -1,4 +1,4 @@
-"""Modèles de fondation en zéro-shot (Chronos-3, Timestral) sur les plis dev puis test, suivis dans MLflow.
+"""Modèles de fondation en zéro-shot (Chronos-3, Timestral, TiRex-2, T0), plis dev puis test, MLflow.
 
 À lancer avec l'environnement séparé ``.venv-fm`` (Chronos-3 est incompatible avec AutoGluon 1.6.3) :
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from conso import tracking
 from conso.features import load_frame
-from conso.foundation import Chronos3ZeroShot, TimestralZeroShot
+from conso.foundation import Chronos3ZeroShot, T0ZeroShot, TimestralZeroShot, TiRex2ZeroShot
 from conso.protocol import dev_folds, evaluate, score_table, test_folds
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +33,11 @@ MODELS = {
         "amazon/chronos-3-small", use_covariates=False
     ),
     "timestral-28m": lambda: TimestralZeroShot("mistralai/Timestral-28M"),
+    "timestral-123m": lambda: TimestralZeroShot("mistralai/Timestral-123M"),
     "timestral-209m": lambda: TimestralZeroShot("mistralai/Timestral-209M"),
+    "tirex-2": lambda: TiRex2ZeroShot(),
+    "t0-gamma": lambda: T0ZeroShot(),
+    "chronos-3-large": lambda: Chronos3ZeroShot("amazon/chronos-3-large"),
 }
 
 
@@ -48,7 +52,11 @@ def main() -> None:
         evals = []
         for key in args.models:
             model = MODELS[key]()
-            ev = evaluate(lambda _, model=model: model, frame, folds)
+            try:
+                ev = evaluate(lambda _, model=model: model, frame, folds)
+            except Exception as exc:  # manque de mémoire GPU, téléchargement… : on rapporte et on continue
+                print(f"ÉCHEC {key} ({split}) : {type(exc).__name__}: {exc}")
+                continue
             ev.extra = {
                 "model_id": model.model_id,
                 "context_hours": model.context_hours,
