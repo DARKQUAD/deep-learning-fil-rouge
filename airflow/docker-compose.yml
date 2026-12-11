@@ -2,7 +2,9 @@
 # usage local uniquement). Le dépôt est monté dans /opt/projet : DAG, code, données, entrepôt DuckDB.
 services:
   airflow:
-    build: .
+    build:
+      context: ..
+      dockerfile: airflow/Dockerfile
     image: conso-airflow:3.4.0
     command: standalone
     ports:

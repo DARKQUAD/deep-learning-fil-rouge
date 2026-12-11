@@ -22,3 +22,9 @@ scripts/
 models/model.pt
 models/*.png
 *.ipynb
+.venv-agnext
+.venv-*
+models_airflow
+airflow/mlartifacts
+airflow/*.db
+data/entrepot.duckdb*

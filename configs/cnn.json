@@ -1,0 +1,18 @@
+{
+  "kind": "cnn",
+  "dev_MAE": 722.7757382936601,
+  "n_essais": 16,
+  "n_elagues": 3,
+  "params": {
+    "lr": 0.000803801566988195,
+    "hidden": 256,
+    "dropout": 0.03930298322291295,
+    "weight_decay": 0.0005525035864774473,
+    "residuel": true,
+    "features": "complet+villes",
+    "window": 336,
+    "years": 5.0,
+    "channels": 32,
+    "kernel": 5
+  }
+}

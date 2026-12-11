@@ -1,0 +1,2 @@
+# Forcé : AutoGluon 1.6.4 annonce chronos-forecasting<2.4, Chronos-3 exige 3.0 (compatibilité vérifiée).
+chronos-forecasting==3.0.0

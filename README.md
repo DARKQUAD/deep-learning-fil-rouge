@@ -12,7 +12,7 @@ Formulation détaillée : [docs/formulation.md](docs/formulation.md).
 ## En 3 commandes
 
 ```bash
-pip install -r requirements.txt          # PyTorch : voir « Installation » pour la version GPU
+uv pip install -r requirements-ml.txt --override overrides-ml.txt --prerelease=if-necessary-or-explicit  # voir Installation
 python scripts/run_baselines.py          # baselines + SARIMAX, suivis dans MLflow
 uvicorn api.main:app --port 7860         # API (nécessite models/, produit par scripts/train_final.py)
 ```
@@ -59,19 +59,44 @@ Contrôle : sur les plis du TP3 (janvier, mai, août 2024) on retrouve les chiff
 | `results/` | prévisions brutes et scores de chaque méthode (`dev/`, `test/`) |
 | `docs/` | formulation, veille modèles HF et AutoML |
 | `Dockerfile`, `requirements-api.txt` | image d'inférence ONNX Runtime, **sans PyTorch** (566 Mo) |
+| `docker/`, `requirements-ml.txt`, `overrides-ml.txt` | environnement et image d'entraînement uniques |
+| `docs/pistes_amelioration.md` | recherche : pistes priorisées pour réduire l'erreur |
 | `.github/workflows/ci-cd.yml` | lint + tests → build et test de l'image → export ONNX → publication Hugging Face |
 
-## Installation
+## Installation : un seul environnement
 
-Trois environnements, car les versions récentes se contredisent :
+Un seul environnement (et une seule image Docker) fait tourner **tout** : PyTorch, la dernière AutoGluon
+(1.6.4, avec Chronos-2, T0, Toto-2 et les modèles tabulaires), Chronos-3, Timestral, TiRex-2, T0, MLflow,
+DuckDB, les tests et les notebooks. AutoGluon annonce `chronos-forecasting<2.4` alors que Chronos-3 exige
+la 3.0 ; AutoGluon n'utilise que des modules toujours présents en 3.0 (`chronos2`, `chronos_bolt`), donc
+`overrides-ml.txt` force la 3.0. Vérifié : mêmes scores qu'en environnements séparés, 25 tests passés.
 
-| Environnement | Pour | Installation |
+**En local (Windows, Linux ou macOS)**, avec [uv](https://docs.astral.sh/uv/) :
+
+```bash
+uv venv --python 3.12 .venv-ml
+uv pip install --python .venv-ml torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130   # ou /whl/cpu
+uv pip install --python .venv-ml -r requirements-ml.txt --override overrides-ml.txt --prerelease=if-necessary-or-explicit
+uv pip install --python .venv-ml --no-deps -e .
+```
+
+**En Docker** (même fichier de dépendances ; GPU NVIDIA si présent, variante CPU possible) :
+
+```bash
+docker compose -f docker/compose.yml build
+docker compose -f docker/compose.yml run --rm ml pytest -q
+docker compose -f docker/compose.yml run --rm ml bash scripts/pipeline_gpu.sh
+```
+
+| Image | Contenu | Rôle |
 |---|---|---|
-| `.venv` | tout le projet (PyTorch, AutoGluon 1.6.3 stable, MLflow, API, tests) | `pip install torch --index-url https://download.pytorch.org/whl/cu130` (ou `/cpu`), puis `pip install -r requirements.txt -r requirements-automl.txt` |
-| `.venv-fm` | Chronos-3, Timestral, TiRex-2 et T0 (Chronos-3 exige `chronos-forecasting>=3`, refusé par AutoGluon) | `pip install -r requirements-fondation.txt` puis `pip install --no-deps -e .` |
-| `.venv-agnext` | AutoGluon nightly 1.6.4b20261210 (dernière version ; ajoute T0 et Toto-2, toujours sans Chronos-3) | `pip install -r requirements-autogluon-nightly.txt` puis `pip install --no-deps -e .` ; lancer `scripts/run_autogluon_nightly.py` |
+| `docker/ml.Dockerfile` | environnement unique complet | entraînement, AutoGluon, modèles de fondation, tests |
+| `airflow/Dockerfile` | Airflow 3.4 + le même environnement (PyTorch CPU) isolé | DAG de ré-entraînement |
+| `Dockerfile` | ONNX Runtime seul, sans PyTorch (566 Mo) | API déployée sur Hugging Face |
 
-Avec [uv](https://docs.astral.sh/uv/) : `uv venv --python 3.12 .venv` puis `uv pip install …`.
+Les anciens fichiers `requirements.txt`, `requirements-automl.txt`, `requirements-fondation.txt` et
+`requirements-autogluon-nightly.txt` restent pour reproduire les premiers résultats (AutoGluon 1.6.3
+stable) ; le premier sert aussi à la CI, plus légère.
 
 ## Ensembles de modèles
 

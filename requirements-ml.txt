@@ -1,0 +1,41 @@
+# Environnement UNIQUE (entraînement, AutoGluon, modèles de fondation, MLflow, Airflow, tests).
+# PyTorch s'installe d'abord, selon la machine (GPU CUDA 13.0 ou CPU) :
+#   pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130   (ou .../whl/cpu)
+# puis, avec uv (pour appliquer overrides-ml.txt) :
+#   uv pip install -r requirements-ml.txt --override overrides-ml.txt --prerelease=if-necessary-or-explicit
+#   uv pip install --no-deps -e .
+# overrides-ml.txt force chronos-forecasting 3.0 (Chronos-3) : la dernière AutoGluon la refuse par prudence,
+# mais n'utilise que des modules toujours présents en 3.0 (chronos2, chronos_bolt) ; testé dans tests/.
+# API (non épinglée ici : l'image de l'API garde ses versions exactes dans requirements-api.txt)
+numpy==2.5.5
+pandas==2.3.3
+onnxruntime==1.32.0
+fastapi
+uvicorn[standard]
+pydantic>=2.7
+autogluon.tabular[all]==1.6.4b20261210
+autogluon.timeseries[all]==1.6.4b20261210
+autogluon.core==1.6.4b20261210
+autogluon.common==1.6.4b20261210
+autogluon.features==1.6.4b20261210
+chronos-forecasting==3.0.0
+timestral @ git+https://github.com/mistralai/timestral.git@a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff
+tirex-2==0.5.0
+tfc-t0[torch]==0.6.1
+statsmodels==0.15.0
+scikit-learn==1.9.1
+scipy>=1.11
+optuna>=4
+mlflow==3.18.0
+onnx==1.23.2
+onnxscript>=0.1
+duckdb==2.0.1
+matplotlib>=3.8
+huggingface_hub>=0.23
+holidays==0.109
+pytest==9.2.0
+pytest-cov>=5
+httpx==0.28.1
+ruff>=0.5
+nbconvert>=7
+ipykernel>=6.29

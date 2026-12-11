@@ -1,0 +1,21 @@
+# Service d'entraînement (GPU NVIDIA si disponible). Le dépôt est monté : données, résultats, MLflow.
+services:
+  ml:
+    build:
+      context: ..
+      dockerfile: docker/ml.Dockerfile
+    image: conso-ml:latest
+    working_dir: /projet
+    volumes:
+      - ..:/projet
+      - hf-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  hf-cache:
