@@ -1,0 +1,31 @@
+{
+  "name": "MLP fenêtré",
+  "MAE": 925.5479932372612,
+  "RMSE": 1179.4381500803472,
+  "MAPE": 1.991151962446442,
+  "biais": 293.01037592537267,
+  "fit_seconds": 42.273297199997614,
+  "n_params": 475544,
+  "config": {
+    "kind": "mlp",
+    "window": 168,
+    "features": "complet",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 128,
+    "layers": 1,
+    "dropout": 0.1,
+    "channels": 64,
+    "kernel": 3,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 3.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "2cd23ab91d354417b7f6295736cb6258"
+}

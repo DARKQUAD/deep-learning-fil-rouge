@@ -1,0 +1,17 @@
+{
+  "kind": "mlp",
+  "dev_MAE": 926,
+  "n_essais": 7,
+  "n_elagues": null,
+  "params": {
+    "lr": 0.001,
+    "hidden": 128,
+    "dropout": 0.1,
+    "weight_decay": 0.0001,
+    "residuel": true,
+    "features": "complet",
+    "window": 168,
+    "years": 3.0
+  },
+  "note": "réglage interrompu après 7 essais sur 16 (temps GPU réservé aux ensembles)"
+}

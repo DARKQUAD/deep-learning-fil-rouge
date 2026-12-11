@@ -23,7 +23,7 @@ import pandas as pd
 from conso import plots, tracking
 from conso.features import load_frame
 from conso.nets import NetConfig, NetForecaster
-from conso.protocol import dev_folds, evaluate, score_table, test_folds
+from conso.protocol import dev_folds, evaluate, load_weather_forecast, score_table, test_folds
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results"
@@ -35,7 +35,9 @@ def best_config(kind: str, seed: int = 0) -> NetConfig:
     return NetConfig(kind=kind, seed=seed, **params)
 
 
-def run_one(cfg: NetConfig, name: str, frame, folds, split: str, out_dir: Path, tags: dict | None = None):
+def run_one(
+    cfg: NetConfig, name: str, frame, folds, split: str, out_dir: Path, tags: dict | None = None, weather=None
+):
     """Un run MLflow parent (évaluation) avec un run enfant par pli (courbes d'apprentissage)."""
     mlflow = tracking.setup()
     with tracking.run(
@@ -58,7 +60,7 @@ def run_one(cfg: NetConfig, name: str, frame, folds, split: str, out_dir: Path, 
                     }
                 )
 
-        ev = evaluate(lambda _: NetForecaster(cfg, name=name), frame, folds, on_fold=on_fold)
+        ev = evaluate(lambda _: NetForecaster(cfg, name=name), frame, folds, on_fold=on_fold, weather=weather)
         hist = pd.concat(histories)
         ev.extra = {
             "n_params": int(histories[-1].attrs["n_params"]),
@@ -93,8 +95,16 @@ def main() -> None:
     parser.add_argument("--kinds", nargs="+", default=["mlp", "gru", "lstm", "cnn"])
     parser.add_argument("--seeds", nargs="+", type=int, default=[0])
     parser.add_argument("--ablation", help="famille sur laquelle faire l'ablation (test)")
+    parser.add_argument("--features", help="remplace le jeu de variables réglé (ex. enrichi, enrichi+villes)")
+    parser.add_argument(
+        "--meteo-prevue", action="store_true", help="température prévue la veille au lieu d'observée"
+    )
     args = parser.parse_args()
     frame = load_frame()
+    weather = load_weather_forecast() if args.meteo_prevue else None
+    suffix = (f" [{args.features}]" if args.features else "") + (
+        " (météo prévue)" if args.meteo_prevue else ""
+    )
     evals = []
     if args.split:
         folds = dev_folds(frame.index) if args.split == "dev" else test_folds(frame.index)
@@ -104,10 +114,18 @@ def main() -> None:
                 continue
             for seed in args.seeds:
                 cfg = best_config(kind, seed)
-                label = NetForecaster.LABELS[kind]
+                if args.features:
+                    cfg = dataclasses.replace(cfg, features=args.features)
+                label = NetForecaster.LABELS[kind] + suffix
                 name = label if seed == 0 else f"{label} (graine {seed})"
-                out = OUT / args.split if seed == 0 else OUT / args.split / "graines"
-                evals.append(run_one(cfg, name, frame, folds, args.split, out, {"seed": str(seed)}))
+                out = OUT / (args.split + ("_meteo_prevue" if args.meteo_prevue else ""))
+                out = out if seed == 0 else out / "graines"
+                tags = {
+                    "seed": str(seed),
+                    "features": cfg.features,
+                    "meteo": "prevue" if weather is not None else "observee",
+                }
+                evals.append(run_one(cfg, name, frame, folds, args.split, out, tags, weather))
     if args.ablation:
         base = best_config(args.ablation)
         label = NetForecaster.LABELS[args.ablation]

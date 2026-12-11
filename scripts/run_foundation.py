@@ -20,7 +20,7 @@ from pathlib import Path
 from conso import tracking
 from conso.features import load_frame
 from conso.foundation import Chronos3ZeroShot, T0ZeroShot, TimestralZeroShot, TiRex2ZeroShot
-from conso.protocol import dev_folds, evaluate, score_table, test_folds
+from conso.protocol import dev_folds, evaluate, load_weather_forecast, score_table, test_folds
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results"
@@ -45,15 +45,21 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", nargs="+", default=list(MODELS))
     parser.add_argument("--splits", nargs="+", default=["dev", "test"])
+    parser.add_argument(
+        "--meteo-prevue", action="store_true", help="température prévue la veille au lieu d'observée"
+    )
     args = parser.parse_args()
     frame = load_frame()
+    weather = load_weather_forecast() if args.meteo_prevue else None
     for split in args.splits:
         folds = dev_folds(frame.index) if split == "dev" else test_folds(frame.index)
         evals = []
         for key in args.models:
             model = MODELS[key]()
             try:
-                ev = evaluate(lambda _, model=model: model, frame, folds)
+                ev = evaluate(lambda _, model=model: model, frame, folds, weather=weather)
+                if weather is not None:
+                    ev.name += " (météo prévue)"
             except Exception as exc:  # manque de mémoire GPU, téléchargement… : on rapporte et on continue
                 print(f"ÉCHEC {key} ({split}) : {type(exc).__name__}: {exc}")
                 continue
@@ -62,7 +68,7 @@ def main() -> None:
                 "context_hours": model.context_hours,
                 "covariables": model.use_covariates,
             }
-            ev.save(OUT / split)
+            ev.save(OUT / (split + ("_meteo_prevue" if weather is not None else "")))
             evals.append(ev)
             with tracking.run(ev.name, tags={"split": split, "famille": "fondation", "zero_shot": "oui"}):
                 tracking.setup().log_params(ev.extra)

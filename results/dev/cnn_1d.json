@@ -1,0 +1,31 @@
+{
+  "name": "CNN-1D",
+  "MAE": 744.322588877943,
+  "RMSE": 960.1488786410994,
+  "MAPE": 1.5971445755118368,
+  "biais": 192.5637077164037,
+  "fit_seconds": 187.00881409999784,
+  "n_params": 211512,
+  "config": {
+    "kind": "cnn",
+    "window": 336,
+    "features": "complet+villes",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 256,
+    "layers": 1,
+    "dropout": 0.03930298322291295,
+    "channels": 32,
+    "kernel": 5,
+    "lr": 0.000803801566988195,
+    "weight_decay": 0.0005525035864774473,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "c5646ac8a1854c56a4ceb26aed98a751"
+}

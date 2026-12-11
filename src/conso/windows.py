@@ -16,13 +16,17 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 import pandas as pd
 
-from .features import CALENDAR_COLS, CITY_COLS, TARGET, TEMP_COLS, H
+from .features import CALENDAR_COLS, CITY_COLS, TARGET, TEMP_COLS, TEMP_EXTRA_COLS, VACANCES_COLS, H
 
 FEATURE_SETS: dict[str, list[str]] = {
     "complet": TEMP_COLS + CALENDAR_COLS,
     "complet+villes": TEMP_COLS + CITY_COLS + CALENDAR_COLS,
     "sans_temperature": list(CALENDAR_COLS),
     "sans_calendrier": list(TEMP_COLS),
+    # Jeu enrichi : température pondérée par la population et vacances scolaires (données dès fin 2017,
+    # donc à utiliser avec au plus 5 ans d'historique pour les plis 2023-2024).
+    "enrichi": TEMP_COLS + TEMP_EXTRA_COLS + CALENDAR_COLS + VACANCES_COLS,
+    "enrichi+villes": TEMP_COLS + TEMP_EXTRA_COLS + CITY_COLS + CALENDAR_COLS + VACANCES_COLS,
     "tp3": ["temperature_c", "h_sin", "h_cos", "dow_sin", "dow_cos", "ferie"],
 }
 

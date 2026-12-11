@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .features import TARGET, TZ, H
+from .features import CITY_COLS, RAW_TEMP_COLS, TARGET, TZ, H, temperature_features
 
 TEST_YEAR = 2024
 DEV_YEAR = 2023
@@ -103,16 +103,63 @@ class Forecaster(ABC):
         ``frame`` s'arrête à ``start + 24`` et sa consommation est NaN à partir de ``start``.
         """
 
-    def predict_many(self, frame: pd.DataFrame, starts: Sequence[int]) -> np.ndarray:
+    def predict_many(
+        self, frame: pd.DataFrame, starts: Sequence[int], weather: pd.DataFrame | None = None
+    ) -> np.ndarray:
         """Prévoit plusieurs journées ; le masquage est refait pour chaque journée."""
-        return np.stack([self.predict(masked_upto(frame, s), s) for s in starts])
+        return np.stack([self.predict(masked_upto(frame, s, weather), s) for s in starts])
 
 
-def masked_upto(frame: pd.DataFrame, start: int) -> pd.DataFrame:
-    """Copie de ``frame`` jusqu'à ``start + H`` avec la cible des heures à prévoir masquée."""
+def masked_upto(frame: pd.DataFrame, start: int, weather: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Copie de ``frame`` jusqu'à ``start + H`` avec la cible des heures à prévoir masquée.
+
+    Avec ``weather`` (températures prévues la veille, voir ``scripts/telecharger_meteo_prevue.py``), les
+    températures des heures à prévoir sont remplacées par leur prévision : on mesure alors le modèle
+    dans les conditions réelles, sans connaître la météo à l'avance.
+    """
     out = frame.iloc[: start + H].copy()
     out.iloc[start:, out.columns.get_loc(TARGET)] = np.nan
+    if weather is not None:
+        use_forecast_weather(out, start, weather)
     return out
+
+
+BIAS_DAYS = 30  # recalage de la prévision météo : écart moyen prévu - observé sur les 30 jours passés
+
+
+def use_forecast_weather(out: pd.DataFrame, start: int, weather: pd.DataFrame) -> bool:
+    """Remplace, en place, les températures des 24 heures à prévoir par la prévision recalée.
+
+    Le biais de chaque ville (prévu - observé) est estimé sur les ``BIAS_DAYS`` jours précédant ``start``,
+    donc uniquement avec ce qui est connu à minuit. Renvoie False (température observée conservée) si la
+    prévision manque pour ce jour.
+    """
+    cols = [c for c in RAW_TEMP_COLS if c in out.columns and c in weather.columns]
+    utc = out.index.tz_convert("UTC")
+    fc_day = weather.reindex(utc[start : start + H])[cols]
+    if fc_day.isna().any().any():
+        return False
+    past = slice(max(0, start - BIAS_DAYS * H), start)
+    diff = weather.reindex(utc[past])[cols].to_numpy() - out.iloc[past][cols].to_numpy()
+    bias = np.nan_to_num(np.nanmean(diff, axis=0)) if np.isfinite(diff).any() else np.zeros(len(cols))
+    lo = max(0, start - 72)  # 72 h d'historique : moyennes glissantes exactes
+    raw = out.iloc[lo : start + H][cols].astype(float).copy()
+    raw.iloc[-H:] = fc_day.to_numpy() - bias
+    city = [c for c in CITY_COLS if c in cols]
+    if len(city) == len(CITY_COLS):
+        raw["temperature_c"] = raw[city].mean(axis=1)
+    feats = temperature_features(raw).iloc[-H:]
+    keep = [c for c in feats.columns if c in out.columns]
+    out.iloc[start:, [out.columns.get_loc(c) for c in keep]] = feats[keep].to_numpy()
+    return True
+
+
+def load_weather_forecast(path: str | Path | None = None) -> pd.DataFrame:
+    """Températures prévues la veille (index UTC), produites par ``scripts/telecharger_meteo_prevue.py``."""
+    path = Path(path or Path(__file__).resolve().parents[2] / "data" / "meteo_prevue_j1.csv")
+    df = pd.read_csv(path, index_col=0)
+    df.index = pd.DatetimeIndex(pd.to_datetime(df.index, utc=True), name="datetime")
+    return df
 
 
 @dataclass
@@ -187,11 +234,14 @@ def evaluate(
     name: str | None = None,
     verbose: bool = True,
     on_fold: Callable[[Fold, Forecaster], None] | None = None,
+    weather: pd.DataFrame | None = None,
 ) -> Evaluation:
     """Évalue une méthode sur des plis : un ``fit`` par pli, puis une prévision par jour à minuit.
 
     ``make_model(fold)`` est appelé à chaque pli et renvoie un :class:`Forecaster` neuf ;
     ``on_fold(fold, model)`` permet de récupérer ce qu'a appris le modèle (courbes, classement).
+    ``weather`` : températures prévues la veille, utilisées à la place des observées pour les heures à
+    prévoir (l'entraînement, lui, garde les observées).
     """
     y_true, y_pred, idx, fold_names = [], [], [], []
     fit_s = 0.0
@@ -202,7 +252,11 @@ def evaluate(
         t0 = time.perf_counter()
         model.fit(frame.iloc[: fold.train_end].copy())
         fit_s += time.perf_counter() - t0
-        preds = model.predict_many(frame, fold.day_starts)
+        preds = (
+            model.predict_many(frame, fold.day_starts)
+            if weather is None
+            else model.predict_many(frame, fold.day_starts, weather)
+        )
         if on_fold is not None:
             on_fold(fold, model)
         if hasattr(model, "cleanup"):

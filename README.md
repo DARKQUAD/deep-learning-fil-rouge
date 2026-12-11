@@ -98,6 +98,21 @@ Les anciens fichiers `requirements.txt`, `requirements-automl.txt`, `requirement
 `requirements-autogluon-nightly.txt` restent pour reproduire les premiers résultats (AutoGluon 1.6.3
 stable) ; le premier sert aussi à la CI, plus légère.
 
+## Améliorations testées (voir `docs/pistes_amelioration.md`)
+
+| Piste | Code | Commande |
+|---|---|---|
+| Correction par l'erreur de la veille (idée des modèles adaptatifs d'EDF) : `p + a·e(J-1,h) + b·moyenne e(J-1)`, (a, b) réglés sur le dev | `src/conso/correction.py` | `python scripts/run_correction.py` |
+| Vacances scolaires zones A, B, C (calendrier officiel, data.education.gouv.fr) et température pondérée par la population | `features.py` (`school_holidays`, `TEMP_EXTRA_COLS`), jeux `enrichi` / `enrichi+villes` | `python scripts/telecharger_vacances.py` puis `python scripts/run_nets.py --split dev --kinds gru --features enrichi` |
+| **Météo réellement prévue** : température prévue la veille (archives Open-Meteo, modèle GFS, CC BY 4.0), recalée sur les 30 jours passés | `protocol.use_forecast_weather` | `python scripts/telecharger_meteo_prevue.py` puis `--meteo-prevue` sur `run_nets.py` / `run_foundation.py` |
+| Ensemble imposé (ex. GRU + CNN + AutoGluon + Chronos-3) | `scripts/run_ensemble.py` | `python scripts/run_ensemble.py --candidats GRU CNN "AutoGluon Tabular best" chronos-3 --nom "GRU + CNN + AG + Chronos-3"` |
+
+**Mesure finale** : le score annoncé du projet est la MAE sur les 12 plis de 2024 (2 016 heures), calculée
+une seule fois, après que tous les choix ont été faits sur 2023. Sans météo prévue, ce score suppose une
+température parfaitement connue pour le lendemain : il est optimiste. Les résultats « (météo prévue) »
+(`results/test_meteo_prevue/`) sont les conditions réelles ; le pli de janvier 2024 y garde la température
+observée (trou dans les archives de prévisions du 30/12/2023 au 19/01/2024).
+
 ## Ensembles de modèles
 
 `python scripts/run_ensemble.py` combine les méthodes évaluées sur le dev et le test : moyenne ou médiane
