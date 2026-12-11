@@ -1,0 +1,8 @@
+# Environnement séparé .venv-fm : Chronos-3 exige chronos-forecasting>=3, incompatible avec AutoGluon 1.6.3.
+torch>=2.10
+chronos-forecasting==3.0.0
+timestral @ git+https://github.com/mistralai/timestral.git
+pandas[pyarrow]
+mlflow==3.18.0
+matplotlib
+holidays

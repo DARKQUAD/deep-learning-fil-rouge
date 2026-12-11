@@ -1,0 +1,3 @@
+# AutoGluon (même environnement que l'entraînement).
+autogluon.tabular[lightgbm,catboost,xgboost,fastai]==1.6.3
+autogluon.timeseries==1.6.3

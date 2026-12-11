@@ -1,0 +1,8 @@
+# Environnement séparé .venv-agnext : AutoGluon nightly (dernière version, décembre 2026).
+# Toujours limité à chronos-forecasting<2.4 : Chronos-3 n'est pas encore intégré à AutoGluon.
+--pre
+autogluon.timeseries[all]==1.6.4b20261210
+autogluon.tabular[all]==1.6.4b20261210
+mlflow==3.18.0
+matplotlib
+holidays
