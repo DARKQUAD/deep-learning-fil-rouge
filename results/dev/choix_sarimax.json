@@ -1,0 +1,9 @@
+{
+  "retenu": "SARIMAX (1,0,1)(1,1,1)24 + temp., calendrier",
+  "mae_dev": {
+    "SARIMAX (1,0,1)(1,1,1)24 + temp., calendrier": 1939.945780521211,
+    "SARIMA (1,0,1)(1,1,1)24": 2276.549042407729,
+    "SARIMAX (1,0,1)(1,1,1)24 + température": 2289.0257034007695,
+    "SARIMAX (2,0,1)(1,1,1)24 + temp., calendrier": 2291.714888830579
+  }
+}
