@@ -1,0 +1,66 @@
+"""Modèles de fondation en zéro-shot (Chronos-3, Timestral) sur les plis dev puis test, suivis dans MLflow.
+
+À lancer avec l'environnement séparé ``.venv-fm`` (Chronos-3 est incompatible avec AutoGluon 1.6.3) :
+
+    .venv-fm/Scripts/python scripts/run_foundation.py
+
+Règle fixée avant la mesure : contexte de 2 048 heures (12 semaines) pour tous, covariables
+identiques à nos réseaux (température, degrés-jours, calendrier), médiane des quantiles. Aucun
+réglage n'est fait sur le test ; tous les modèles évalués sont rapportés.
+
+Mise en garde : les données RTE 2012-2024 sont publiques et ont pu entrer dans le corpus de
+pré-entraînement de ces modèles (publiés en 2026) ; leur score sur 2024 peut être optimiste.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from conso import tracking
+from conso.features import load_frame
+from conso.foundation import Chronos3ZeroShot, TimestralZeroShot
+from conso.protocol import dev_folds, evaluate, score_table, test_folds
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "results"
+
+MODELS = {
+    "chronos-3-tiny": lambda: Chronos3ZeroShot("amazon/chronos-3-tiny"),
+    "chronos-3-small": lambda: Chronos3ZeroShot("amazon/chronos-3-small"),
+    "chronos-3-base": lambda: Chronos3ZeroShot("amazon/chronos-3-base"),
+    "chronos-3-small sans covariables": lambda: Chronos3ZeroShot(
+        "amazon/chronos-3-small", use_covariates=False
+    ),
+    "timestral-28m": lambda: TimestralZeroShot("mistralai/Timestral-28M"),
+    "timestral-209m": lambda: TimestralZeroShot("mistralai/Timestral-209M"),
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--models", nargs="+", default=list(MODELS))
+    parser.add_argument("--splits", nargs="+", default=["dev", "test"])
+    args = parser.parse_args()
+    frame = load_frame()
+    for split in args.splits:
+        folds = dev_folds(frame.index) if split == "dev" else test_folds(frame.index)
+        evals = []
+        for key in args.models:
+            model = MODELS[key]()
+            ev = evaluate(lambda _, model=model: model, frame, folds)
+            ev.extra = {
+                "model_id": model.model_id,
+                "context_hours": model.context_hours,
+                "covariables": model.use_covariates,
+            }
+            ev.save(OUT / split)
+            evals.append(ev)
+            with tracking.run(ev.name, tags={"split": split, "famille": "fondation", "zero_shot": "oui"}):
+                tracking.setup().log_params(ev.extra)
+                tracking.log_evaluation(ev, figures=split == "test")
+        print(score_table(evals).round(1))
+
+
+if __name__ == "__main__":
+    main()
