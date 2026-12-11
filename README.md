@@ -63,7 +63,7 @@ Trois environnements, car les versions récentes se contredisent :
 |---|---|---|
 | `.venv` | tout le projet (PyTorch, AutoGluon 1.6.3 stable, MLflow, API, tests) | `pip install torch --index-url https://download.pytorch.org/whl/cu130` (ou `/cpu`), puis `pip install -r requirements.txt -r requirements-automl.txt` |
 | `.venv-fm` | Chronos-3 et Timestral (exigent `chronos-forecasting>=3`, refusé par AutoGluon) | `pip install -r requirements-fondation.txt` puis `pip install --no-deps -e .` |
-| `.venv-agnext` | AutoGluon nightly 1.6.4 (dernière version, ajoute T0) | voir `requirements-autogluon-nightly.txt` |
+| `.venv-agnext` | AutoGluon nightly 1.6.4b20261210 (dernière version ; ajoute T0 et Toto-2, toujours sans Chronos-3) | `pip install -r requirements-autogluon-nightly.txt` puis `pip install --no-deps -e .` ; lancer `scripts/run_autogluon_nightly.py` |
 
 Avec [uv](https://docs.astral.sh/uv/) : `uv venv --python 3.12 .venv` puis `uv pip install …`.
 
