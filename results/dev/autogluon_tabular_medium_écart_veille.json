@@ -1,0 +1,8 @@
+{
+  "name": "AutoGluon Tabular medium (écart veille)",
+  "MAE": 793.4725843932302,
+  "RMSE": 997.4619676284813,
+  "MAPE": 1.6593682431965069,
+  "biais": 228.68619497244558,
+  "fit_seconds": 731.3257936000005
+}

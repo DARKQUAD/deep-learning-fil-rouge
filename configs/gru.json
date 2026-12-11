@@ -1,0 +1,17 @@
+{
+  "kind": "gru",
+  "dev_MAE": 692.8893744149243,
+  "n_essais": 16,
+  "n_elagues": 6,
+  "params": {
+    "lr": 0.0014863719549367024,
+    "hidden": 128,
+    "dropout": 0.1257102380313655,
+    "weight_decay": 5.462435288042384e-06,
+    "residuel": true,
+    "features": "complet",
+    "window": 168,
+    "years": 5.0,
+    "layers": 2
+  }
+}

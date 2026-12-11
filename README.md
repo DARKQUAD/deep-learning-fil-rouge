@@ -35,8 +35,13 @@ uvicorn api.main:app --port 7860         # API (nécessite models/, produit par 
 | SARIMA (1,0,1)(1,1,1)24 | 2 126 | 3 132 | 4 % |
 | SARIMAX + température, calendrier (retenu sur le dev) | **1 933** | 2 640 | 4 % |
 | MLP fenêtré, GRU, LSTM, CNN-1D | *en cours* | | |
-| AutoGluon Tabular / TimeSeries | *en cours* | | |
-| Chronos-3, Timestral (zéro-shot, référence) | *en cours* | | |
+| AutoGluon 1.6.3 Tabular / TimeSeries, AutoGluon nightly 1.6.4 (T0, Toto-2) | *en cours* | | |
+| Modèles de fondation zéro-shot : Chronos-3 (tiny → large), Timestral (28M → 209M), TiRex-2, T0 | *en cours* | | |
+| Ensemble choisi par validation croisée sur le dev | *en cours* | | |
+
+Premiers chiffres sur le dev 2023 (choix seulement) : GRU réglé 816 MW (6 essais Optuna sur 64), AutoGluon
+Tabular 793 MW ; sur le seul pli de février 2023, Chronos-3-small 712 MW, T0 813 MW, Timestral-28M 856 MW,
+TiRex-2 1 103 MW (zéro-shot, avec température et calendrier).
 
 Contrôle : sur les plis du TP3 (janvier, mai, août 2024) on retrouve les chiffres du cours
 (veille 2 877, J-7 3 774, dernière valeur 4 420 MW).
@@ -45,11 +50,12 @@ Contrôle : sur les plis du TP3 (janvier, mai, août 2024) on retrouve les chiff
 
 | Dossier | Contenu |
 |---|---|
-| `src/conso/` | paquet : variables (`features`), protocole et métriques (`protocol`), baselines, fenêtrage, réseaux PyTorch (`nets`), AutoGluon (`automl`), modèles de fondation (`foundation`), export ONNX, MLflow (`tracking`) |
-| `scripts/` | expériences : `run_baselines`, `tune_nets` (Optuna), `run_nets`, `run_autogluon`, `run_foundation`, `train_final`, `export_model`, `publish_hf`, `pipeline_cpu.sh`, `pipeline_gpu.sh` |
+| `src/conso/` | paquet : variables (`features`), protocole et métriques (`protocol`), baselines, fenêtrage, réseaux PyTorch (`nets`), AutoGluon (`automl`), modèles de fondation (`foundation`), ensembles (`ensemble`), entrepôt DuckDB (`warehouse`), surveillance et ré-entraînement (`retrain`), export ONNX, MLflow (`tracking`) |
+| `scripts/` | expériences : `run_baselines`, `tune_nets` (Optuna), `run_nets`, `run_autogluon`, `run_foundation`, `run_autogluon_nightly`, `run_ensemble`, `reentrainer`, `train_final`, `export_model`, `publish_hf`, `pipeline_cpu.sh`, `pipeline_gpu.sh` |
 | `api/` | FastAPI : `/health`, `/predict` (Pydantic, 422 sur entrée invalide), intervalle à 80 %, alertes de dérive |
 | `notebooks/` | 01 exploration, 02 baselines, 03 réseaux, 04 AutoGluon et fondation, 05 comparaison (générés par `scripts/make_notebooks.py`) |
-| `tests/` | données et protocole (anti-fuite), réseaux, équivalence ONNX, API |
+| `tests/` | données et protocole (anti-fuite), réseaux, équivalence ONNX, ensembles, DuckDB, surveillance, API |
+| `airflow/` | Airflow 3.4 en Docker Compose : DAG quotidien de surveillance et de ré-entraînement |
 | `results/` | prévisions brutes et scores de chaque méthode (`dev/`, `test/`) |
 | `docs/` | formulation, veille modèles HF et AutoML |
 | `Dockerfile`, `requirements-api.txt` | image d'inférence ONNX Runtime, **sans PyTorch** (566 Mo) |
@@ -62,10 +68,48 @@ Trois environnements, car les versions récentes se contredisent :
 | Environnement | Pour | Installation |
 |---|---|---|
 | `.venv` | tout le projet (PyTorch, AutoGluon 1.6.3 stable, MLflow, API, tests) | `pip install torch --index-url https://download.pytorch.org/whl/cu130` (ou `/cpu`), puis `pip install -r requirements.txt -r requirements-automl.txt` |
-| `.venv-fm` | Chronos-3 et Timestral (exigent `chronos-forecasting>=3`, refusé par AutoGluon) | `pip install -r requirements-fondation.txt` puis `pip install --no-deps -e .` |
+| `.venv-fm` | Chronos-3, Timestral, TiRex-2 et T0 (Chronos-3 exige `chronos-forecasting>=3`, refusé par AutoGluon) | `pip install -r requirements-fondation.txt` puis `pip install --no-deps -e .` |
 | `.venv-agnext` | AutoGluon nightly 1.6.4b20261210 (dernière version ; ajoute T0 et Toto-2, toujours sans Chronos-3) | `pip install -r requirements-autogluon-nightly.txt` puis `pip install --no-deps -e .` ; lancer `scripts/run_autogluon_nightly.py` |
 
 Avec [uv](https://docs.astral.sh/uv/) : `uv venv --python 3.12 .venv` puis `uv pip install …`.
+
+## Ensembles de modèles
+
+`python scripts/run_ensemble.py` combine les méthodes évaluées sur le dev et le test : moyenne ou médiane
+des *k* meilleures, **sélection gloutonne** (celle d'AutoGluon : elle garde les modèles complémentaires,
+dont les erreurs sont peu corrélées, plutôt que les seuls meilleurs) et poids optimisés. La stratégie
+est choisie par validation croisée sur les 4 plis dev (ajustée sur 3, mesurée sur le 4e) ; si aucune ne
+bat le meilleur modèle seul, aucun ensemble n'est retenu. Corrélation des erreurs dans
+`results/dev/correlation_erreurs.csv`.
+
+## Entrepôt de données (DuckDB) et ré-entraînement (Airflow)
+
+Tout est gratuit, open source et tourne sur un PC : **DuckDB** (MIT) joue le rôle de Snowflake, en un
+seul fichier `data/entrepot.duckdb` ; **Airflow 3.4** (Apache 2.0) tourne dans Docker.
+
+| Schéma DuckDB | Tables |
+|---|---|
+| `brut` | `conso_horaire` : données chargées de façon incrémentale (date simulée possible) |
+| `resultats` | `predictions` de toutes les méthodes ; vues `scores`, `mae_par_heure`, `mae_par_pli` |
+| `suivi` | `controles` qualité, `derive`, `reentrainements` |
+
+```bash
+python -m conso.warehouse                                   # charge le CSV et results/, affiche le classement
+python scripts/reentrainer.py --jusqu-au "2024-06-30 23:00" --rapide   # la chaîne sans Airflow
+cd airflow && docker compose up -d --build                  # http://localhost:8080 (local, sans mot de passe)
+docker compose exec airflow airflow dags test conso_reentrainement --conf '{"jusqu_au": "2024-06-30 23:00"}'
+```
+
+DAG `conso_reentrainement` (quotidien) : ingestion DuckDB → contrôles qualité (trous, doublons, plages)
+→ surveillance de dérive (MAE du champion ONNX sur 7 jours contre la naïve et sa référence, part des
+températures hors plage) → **branche** : ré-entraînement *challenger contre champion* sur les 14 derniers
+jours (promu s'il bat la naïve et ne dégrade pas le champion de plus de 5 %, puis export ONNX) ou rien
+→ rapport. Les tâches ML tournent dans un environnement Python isolé (PyTorch CPU) pour ne pas mélanger
+leurs dépendances avec celles d'Airflow. Le champion géré par Airflow est dans `models_airflow/` ; ses
+runs MLflow dans `airflow/mlflow-airflow.db`.
+
+**Pourquoi pas Spark ?** 114 000 lignes (9,6 Mo) tiennent en mémoire : Spark serait plus lent que pandas
+et n'apporterait rien ; DuckDB couvre le besoin SQL analytique.
 
 ## Suivi des expériences (MLflow)
 
@@ -97,11 +141,12 @@ Reste à faire, dans l'ordre :
    plusieurs heures). Ils produisent `configs/*.json` (réglages choisis sur le dev) et `results/`.
 2. **Modèle final** : `python scripts/train_final.py --kind <meilleur réseau sur le dev>` → `models/`
    (poids, ONNX, métadonnées), `examples/requete_exemple.json`, `tests/data/prediction_attendue.json`.
-3. **Tests** : `pytest -q` (les tests de l'API demandent l'étape 2).
-4. **Notebooks** : `python scripts/make_notebooks.py` puis
+3. **Ensemble et entrepôt** : `python scripts/run_ensemble.py` puis `python -m conso.warehouse`.
+4. **Tests** : `pytest -q` (les tests de l'API demandent l'étape 2).
+5. **Notebooks** : `python scripts/make_notebooks.py` puis
    `jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb`.
-5. **Déploiement** : secret GitHub `HF_TOKEN` et variable `HF_USER`, puis push sur `main` ou tag `v1.0.0`.
-6. Compléter ce README (tableau de résultats, choix du modèle, limites).
+6. **Déploiement** : secret GitHub `HF_TOKEN` et variable `HF_USER`, puis push sur `main` ou tag `v1.0.0`.
+7. Compléter ce README (tableau de résultats, choix du modèle, limites).
 
 Règles du projet : aucun réglage sur 2024 ; toujours comparer à la naïve « veille » ; graines fixées ;
 résultats bruts conservés dans `results/`.

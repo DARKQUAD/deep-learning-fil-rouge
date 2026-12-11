@@ -1,0 +1,9 @@
+{
+  "mae_dev": {
+    "AutoGluon Tabular best (écart veille)": 783.0093729488906,
+    "AutoGluon Tabular medium (écart veille)": 793.4725843932302,
+    "AutoGluon Tabular medium (niveau)": 846.2238798595611
+  },
+  "retenu_tabular": "AutoGluon Tabular best (écart veille)",
+  "retenu_timeseries": null
+}

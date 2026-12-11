@@ -381,22 +381,44 @@ ax.invert_yaxis()""",
     ),
     (
         "md",
-        "## Ensemble choisi sur le dev\nRègle fixée avant de regarder le test : moyenne des *k* meilleures "
-        "méthodes du dev (k = 2, 3, 4), *k* choisi sur le dev, puis une seule mesure sur 2024.",
+        "## Ensembles choisis sans regarder le test\nProduits par `scripts/run_ensemble.py` : moyenne ou médiane des *k* "
+        "meilleurs, sélection gloutonne (celle d'AutoGluon, qui garde les modèles **complémentaires**) et poids "
+        "optimisés. La stratégie est choisie par validation croisée sur les 4 plis dev 2023 (ajustée sur 3, "
+        "mesurée sur le 4e), puis appliquée une seule fois à 2024.",
+    ),
+    (
+        "code",
+        """\
+cv = pd.read_csv(RES / "dev" / "ensembles_validation_croisee.csv", index_col=0)
+cv""",
+    ),
+    (
+        "code",
+        """\
+corr = pd.read_csv(RES / "dev" / "correlation_erreurs.csv", index_col=0)
+fig, ax = plt.subplots(figsize=(0.45 * len(corr) + 3, 0.45 * len(corr) + 2))
+im = ax.imshow(corr, vmin=-1, vmax=1, cmap="RdBu_r")
+ax.set_xticks(range(len(corr)), corr.columns, rotation=90, fontsize=7); ax.set_yticks(range(len(corr)), corr.index, fontsize=7)
+fig.colorbar(im, ax=ax, label="corrélation des erreurs (dev)")
+ax.set_title("Deux modèles peu corrélés se complètent")""",
+    ),
+    (
+        "code",
+        """\
+p = RES / "dev" / "ensemble_retenu.json"
+if p.exists():
+    ens = json.loads(p.read_text(encoding="utf-8"))
+    print("stratégie retenue :", ens["strategie"])
+    display(pd.Series(ens["poids"], name="poids").sort_values(ascending=False))
+else:
+    print("aucun ensemble ne bat le meilleur modèle seul en validation croisée")""",
     ),
     (
         "code",
         """\
 dev = {e.name: e for e in load_all(RES / "dev")}
 tst = {e.name: e for e in test}
-common = [n for n in dev if n in tst and not n.startswith("Naïve")]
-rank = sorted(common, key=lambda n: dev[n].scores["MAE"])
-def mae(evs):
-    return float(np.mean(np.abs(np.mean([e.y_pred for e in evs], axis=0) - evs[0].y_true)))
-dev_k = {k: mae([dev[n] for n in rank[:k]]) for k in (1, 2, 3, 4) if len(rank) >= k}
-k = min(dev_k, key=dev_k.get)
-print("classement dev :", rank[:5]); print("MAE dev par k :", {a: round(b) for a, b in dev_k.items()}, "→ k =", k)
-print(f"Ensemble des {k} meilleurs (dev) — MAE test 2024 : {mae([tst[n] for n in rank[:k]]):.0f} MW")""",
+rank = sorted([n for n in dev if n in tst and not n.startswith("Naïve")], key=lambda n: dev[n].scores["MAE"])""",
     ),
     ("md", "## Où se trompe le meilleur modèle ?"),
     (
