@@ -259,7 +259,11 @@ def main() -> None:
         for d in ("api", "src"):
             mlflow.log_artifacts(str(ROOT / d), artifact_path=f"code/{d}")
         info = mlflow.pytorch.log_model(
-            model, name="model", registered_model_name=REGISTERED, pip_requirements=["torch"]
+            model,
+            name="model",
+            registered_model_name=REGISTERED,
+            pip_requirements=["torch"],
+            serialization_format="pickle",
         )
         client = mlflow.MlflowClient()
         client.set_registered_model_alias(REGISTERED, ALIAS, info.registered_model_version)

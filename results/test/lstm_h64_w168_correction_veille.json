@@ -1,5 +1,5 @@
 {
-  "name": "LSTM + correction veille",
+  "name": "LSTM h64 w168 + correction veille",
   "MAE": 782.8389276886525,
   "RMSE": 1081.4381838138233,
   "MAPE": 1.5851981135108244,

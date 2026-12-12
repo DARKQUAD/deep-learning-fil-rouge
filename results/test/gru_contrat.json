@@ -1,0 +1,31 @@
+{
+  "name": "GRU [contrat]",
+  "MAE": 765.8872736729072,
+  "RMSE": 1099.0877065308216,
+  "MAPE": 1.5141139464877575,
+  "biais": 37.895965057896994,
+  "fit_seconds": 719.3192991999967,
+  "n_params": 189720,
+  "config": {
+    "kind": "gru",
+    "window": 168,
+    "features": "contrat",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 128,
+    "layers": 2,
+    "dropout": 0.1257102380313655,
+    "channels": 64,
+    "kernel": 3,
+    "lr": 0.0014863719549367024,
+    "weight_decay": 5.462435288042384e-06,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "7e06cc8118634e3c8bad34896a99251d"
+}
