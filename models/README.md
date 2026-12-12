@@ -5,9 +5,9 @@ pipeline_tag: time-series-forecasting
 tags: [time-series, forecasting, electricity, onnx, france]
 ---
 
-# gru_contrat : prévision J+1 de la consommation électrique française
+# cnn_contrat+temp : prévision J+1 de la consommation électrique française
 
-Version du code : `892f93d` (exporté le 2026-12-12T12:13:57).
+Version du code : `b5903a8` (exporté le 2026-12-12T14:56:39).
 
 ## Usage
 
@@ -32,8 +32,8 @@ MAE (MW) en walk-forward : prévision à minuit des 24 heures, 7 premiers jours 
 
 | Évaluation | MAE | RMSE | MAPE |
 |---|---|---|---|
-| Dev : 4 plis 2023 (choix du modèle) | 712.0 | 944.9 | 1.5 % |
-| Test : 12 plis 2024 (mesure finale) | 765.9 | 1099.1 | 1.5 % |
+| Dev : 4 plis 2023 (choix du modèle) | 697.1 | 874.6 | 1.5 % |
+| Test : 12 plis 2024 (mesure finale) | 672.2 | 976.9 | 1.4 % |
 
 Repère : la naïve « même heure la veille » fait environ 2 900 MW de MAE.
 
@@ -48,4 +48,4 @@ Repère : la naïve « même heure la veille » fait environ 2 900 MW de MAE.
 - Hors de la plage vue à l'entraînement (froid extrême, crise comme 2022), la prévision se dégrade :
   surveiller la MAE glissante sur 7 jours.
 
-Run MLflow : `ec61ee8e73ab442d952d88e842e93031` ; registre `conso-j1@production`.
+Run MLflow : `b0fa8e6bf8404f569e0d39f9ec5f42bc` ; registre `conso-j1@production`.

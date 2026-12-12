@@ -23,7 +23,7 @@ Puis une prévision, avec une requête construite depuis les données (`scripts/
 
 ```bash
 curl -s -X POST localhost:7860/predict -H "Content-Type: application/json" -d @examples/requete_2024-12-31.json
-# {"forecast_mw": [66297.1, 62932.4, ...], "model_version": "892f93d"}
+# {"forecast_mw": [64895.6, 61842.3, ...], "model_version": "b5903a8"}
 curl -s -X POST localhost:7860/predict -H "Content-Type: application/json" -d @examples/requete_2024-12-31_100_lignes.json
 # 422 : {"detail": [{"loc": ["body", "history"], "msg": "List should have at least 168 items ..."}]}
 ```
@@ -43,27 +43,43 @@ le client.
 
 Encodage (heure de Paris) : `sin_h = sin(2π·h/24)`, `cos_h = cos(2π·h/24)`, `sin_j = sin(2π·j/7)`,
 `cos_j = cos(2π·j/7)` avec j = 0 le lundi. Une forme incorrecte reçoit un **422 avec le champ fautif,
-jamais un 500**. Le journal note la version au chargement puis la latence de chaque requête (3 ms).
+jamais un 500**. Le journal note la version au chargement puis la latence de chaque requête (1 à 3 ms).
+
+À partir de la seule température reçue, le service calcule lui-même les variables que le modèle
+déployé a apprises : degrés-jours de chauffage (< 16 °C) et de climatisation (> 22 °C), moyennes de la
+température sur 24 h et 72 h (inertie des bâtiments). Le contrat ne change donc pas pour le client.
 
 ## Le modèle déployé
 
-**GRU au contrat** (7 variables, 168 h, 189 720 paramètres), choisi sur le dev 2023 parmi les trois
-réseaux entraînés sur les seules variables du contrat (GRU 712, CNN-1D 723, LSTM 904 MW). Il est
-réentraîné sur les 5 dernières années jusqu'au 31/12/2024, exporté en ONNX (écart avec PyTorch :
-2,4·10⁻⁷), servi sans PyTorch (image de 427 Mo) et promu dans MLflow (`conso-j1@production`).
+**CNN-1D « contrat + température »** : les 7 variables du contrat, plus les 4 variables que le service
+déduit de la température. 111 800 paramètres, fenêtre de 168 h. Il a été choisi sur le dev 2023 parmi
+tous les réseaux que le contrat permet de servir. Il est réentraîné sur les 5 dernières années jusqu'au
+31/12/2024 et exporté en ONNX (écart avec PyTorch : 2,4·10⁻⁷). Il est servi sans PyTorch (image de
+426 Mo) et promu dans MLflow sous `conso-j1@production` (version 2 ; la version 1 était le GRU au contrat).
 
-| | Dev 2023 (choix) | Test 2024 (mesure) |
-|---|---|---|
-| GRU au contrat, **déployé** | 712 | 766 |
-| CNN-1D au contrat | 723 | 687 |
-| LSTM au contrat | 904 | 711 |
+| Réseau, entrées | Dev 2023 (choix) | Test 2024 (mesure) | Servable avec le contrat ? |
+|---|---|---|---|
+| **CNN-1D, contrat + température dérivée (déployé)** | **697** | **672** | oui, le service calcule les dérivées |
+| GRU, contrat + température dérivée | 801 | | oui |
+| GRU, contrat seul (déployé avant, version 1) | 712 | 766 | oui |
+| CNN-1D, contrat seul | 723 | 687 | oui |
+| LSTM, contrat seul | 904 | 711 | oui |
+| GRU, contrat + 8 villes | 811 | | non : il faudrait élargir le contrat |
+| CNN-1D, contrat + 8 villes | 754 | | non |
 
-Au test, le CNN aurait fait mieux, mais le choix se fait sur le dev et n'est pas révisé après avoir vu
-le test. Le meilleur ensemble (565 à 573 MW, voir plus bas) n'est pas servi : il demande AutoGluon et
-Chronos-3, donc PyTorch et plusieurs Go, ce que le contrat (ONNX, image < 1 Go) exclut.
+Une approximation subsiste côté service. Les 71 premières heures de l'historique n'ont pas 72 heures de
+passé ; leur moyenne sur 72 h porte donc sur les heures disponibles, alors qu'à l'entraînement elle
+voyait tout le passé. Dès la 72e heure, les valeurs sont identiques (`tests/entrainement/test_inference.py`).
+Mesuré sur les 84 jours des plis de test 2024 avec le modèle de production, cet écart vaut 65 MW en moyenne par
+prévision et ajoute environ 12 MW de MAE (641 contre 629). La correction est listée dans les axes
+d'amélioration.
 
-Fichiers : `models/model.onnx`, `models/meta.json` (mu, sigma, mu_f, sigma_f, variables, git_hash,
-références de dérive), `models/README.md` (model card publiée sur le Hub), `models/model.pt`.
+Le meilleur ensemble (565 à 573 MW, voir plus bas) n'est pas servi : il demande AutoGluon et Chronos-3,
+donc PyTorch et plusieurs Go, ce que le contrat (ONNX, image < 1 Go) exclut.
+
+Fichiers : `models/model.onnx`, `models/meta.json` (variables du contrat, colonnes internes, mu, sigma,
+mu_f, sigma_f, git_hash, références de dérive), `models/README.md` (model card publiée sur le Hub),
+`models/model.pt`.
 
 ## Protocole (commun à toutes les méthodes)
 
@@ -91,7 +107,9 @@ références de dérive), `models/README.md` (model card publiée sur le Hub), `
 | | GRU (Optuna, 16 essais) | **693** | 673 | 1,4 % |
 | | CNN-1D (Optuna, 16 essais) | 744 | **663** | 1,4 % |
 | Réseaux (bibliothèques) | NHITS (Nixtla neuralforecast) | 861 | 820 | 1,7 % |
+| | NHITS + températures des 8 villes | 806 | 834 | 1,7 % |
 | | TiDE (Darts) | 766 | 729 | 1,5 % |
+| | TiDE + températures des 8 villes | 777 | | |
 | AutoML | AutoGluon 1.6 Tabular « best » | 783 | 687 | 1,4 % |
 | Fondation, zéro-shot | Chronos-3 small / base / large | 903 / 786 / 906 | 750 / 710 / 768 | 1,4 à 1,5 % |
 | | TimesFM 3.0 (avec / sans covariables) | 972 / 1 229 | 925 / 1 162 | 1,9 / 2,3 % |
@@ -167,16 +185,82 @@ La limite la plus importante reste la **prévision** météo elle-même. Nos sco
 température du lendemain connue parfaitement. Avec la température réellement prévue la veille (archives
 Open-Meteo, GFS), l'ensemble passe de 565 à 624 MW (`results/test_meteo_prevue/`).
 
-## Pistes testées et non retenues (choix sur le dev)
+## Mêmes entrées pour tous, ou le meilleur de chacun ?
 
-- Jeu enrichi (vacances scolaires zones A/B/C, température pondérée par la population) : GRU 844 contre
-  693, CNN 890 contre 744.
-- Correction par l'erreur de la veille (idée des modèles adaptatifs d'EDF) : ±1 %, pas de gain fiable
-  (`results/correction_veille.csv`).
-- Chronos-3-large (1,5 milliard de paramètres) : pas mieux que base (906 contre 786).
-- Moirai, TimesFM, MSTL : nettement derrière, voir le tableau.
-- TimeGPT (Nixtla) : exclu, c'est une API payante à crédits ; seules les bibliothèques open source de
-  Nixtla sont utilisées.
+Deux choses différentes sont communes à tous les modèles :
+
+- **Le protocole** (mêmes plis, prévision à minuit, cible masquée, même métrique). C'est une consigne
+  (J3 : « toutes les méthodes sur les mêmes plis walk-forward et le même horizon ») et c'est ce qui rend
+  le tableau comparable. Il ne change jamais.
+- **Les entrées.** Aucune consigne ne les impose, sauf pour le **modèle servi** : le contrat J4 fixe ce
+  que le client envoie (168 × 7 et 24 × 6). Ailleurs, chaque modèle peut recevoir ce qui lui convient le
+  mieux.
+
+Ce qui a été fait :
+
+- Pour nos réseaux, le jeu de variables est **un hyperparamètre réglé par Optuna sur le dev**. Le GRU a
+  choisi le jeu « complet », le CNN et le LSTM « complet + 8 villes ».
+- Pour les modèles de bibliothèque (TiDE, NHITS, TimesFM), une première passe a utilisé le même jeu pour
+  tous, par simplicité. Une seconde passe leur a donné les températures des 8 villes.
+- Pour le modèle servi, on a cherché la meilleure combinaison **compatible avec le contrat**. Le service
+  déduit lui-même de la température reçue tout ce qui peut l'être.
+
+Ce que ça donne : le « lieu » (températures par ville) n'aide pas systématiquement.
+
+| Modèle | Entrées de base (dev) | + 8 villes (dev) | Effet |
+|---|---|---|---|
+| CNN-1D (Optuna) | | 744 | Optuna a préféré les villes |
+| LSTM (Optuna) | 841 (meilleur essai sans villes) | 786 | gain |
+| GRU au contrat | 712 | 811 | perte |
+| CNN au contrat + température | 697 | 754 | perte |
+| TiDE | 766 | 777 | perte |
+| NHITS | 861 | 806 | gain sur le dev, perte au test (820 → 834) |
+
+Huit températures supplémentaires, très corrélées entre elles, ajoutent surtout du bruit et du
+sur-apprentissage. Une moyenne bien pondérée en résume l'essentiel. Ce qui aide nettement, en revanche,
+c'est de **dériver la température** : degrés-jours de chauffage et de climatisation, moyennes sur 24 et
+72 h (CNN au contrat : 723 → 697 sur le dev, 687 → 672 au test).
+
+## Le cheminement : tous les essais, dans l'ordre
+
+Chaque étape répond à une question ; chaque décision est prise sur le dev 2023 (MAE en MW, dev / test).
+
+| # | Question | Essai | Dev / test | Décision |
+|---|---|---|---|---|
+| 1 | Quelle est la barre à battre ? | naïves : dernière valeur, J-7, veille | 2 809 / 2 486 (veille) | la veille devient la référence |
+| 2 | Un modèle statistique suffit-il ? | SARIMA, SARIMAX + température, + calendrier, ordre (2,0,1) | 1 940 / 1 933 (meilleur) | SARIMAX temp. + calendrier ; il rate les fériés (1er mai : 6 000 MW d'erreur) |
+| 3 | Le deep learning apporte-t-il quelque chose ? | MLP fenêtré, GRU, CNN-1D, LSTM ; normalisation sur le train, clipping, early stopping | GRU 693 / 673, CNN 744 / 663 | oui, l'erreur est divisée par 3 par rapport à SARIMAX |
+| 4 | Quels réglages ? | Optuna (TPE + élagage) : lr, taille, dropout, fenêtre, historique, variables, sortie résiduelle | voir `configs/` | prévoir l'écart à la veille (sortie résiduelle) stabilise tout |
+| 5 | Que vaut l'AutoML ? | AutoGluon Tabular medium / best, niveau ou écart à la veille | 783 / 687 (best, écart) | bon, mais derrière nos réseaux |
+| 6 | Et les modèles pré-entraînés ? | Chronos-3 small / base / large, TimesFM 3.0, Moirai 1.1 | Chronos-3-base 786 / 710 | intéressants en ensemble, faibles seuls |
+| 7 | Les bibliothèques de séries temporelles ? | Nixtla (MSTL, NHITS), Darts (TiDE) | TiDE 766 / 729 | TiDE est le meilleur modèle « clé en main » |
+| 8 | Combiner les modèles ? | moyenne, médiane, top-k, sélection gloutonne, poids optimisés ; choix par validation croisée | 628 / 565 | gros gain : les familles se complètent |
+| 9 | Meilleurs seulement ou tout le monde ? | 15 modèles, 12 stratégies | glouton 609 / 573 ; tous 835 / 776 | ni l'un ni l'autre : des modèles assez bons et différents |
+| 10 | Plus d'information calendaire ? | vacances scolaires A/B/C, température pondérée par la population | GRU 844 contre 693 | rejeté |
+| 11 | Corriger avec l'erreur de la veille (idée d'EDF) ? | `p + a·e(J-1,h) + b·moyenne e(J-1)` | ±1 % | rejeté |
+| 12 | Et en conditions réelles ? | température prévue la veille (Open-Meteo, GFS), recalée sur 30 jours | ensemble 624 au test | +10 % d'erreur : le coût de la météo prévue |
+| 13 | Le meilleur LSTM ? | Optuna, 20 essais | 786 / 705 (contre 825 / 764 à la main) | gain réel, mais toujours derrière le GRU |
+| 14 | Que servir avec le contrat J4 (7 variables) ? | GRU, CNN, LSTM au contrat | GRU 712 / 766 | GRU déployé (version 1) |
+| 15 | Peut-on tirer plus de la température sans changer le contrat ? | degrés-jours et moyennes 24/72 h calculés par le service | CNN 697 / 672 | **CNN déployé (version 2)** |
+| 16 | Et le lieu (8 villes) ? | réseaux au contrat, TiDE, NHITS | voir le tableau ci-dessus | rejeté pour le modèle servi |
+
+Modèles préparés mais non évalués sur les 12 plis : Timestral, TiRex-2 et T0 (environnement prêt,
+temps de calcul). TimeGPT (Nixtla) est exclu : c'est une API payante à crédits.
+
+## Axes d'amélioration
+
+Par gain attendu, du plus sûr au plus spéculatif :
+
+1. **Servir un ensemble.** CNN + GRU + TiDE exportés en ONNX et moyennés dans le service : environ 600 MW
+   attendus, sans PyTorch. Chronos-3 et AutoGluon restent hors de portée d'une image < 1 Go.
+2. **Supprimer l'approximation des moyennes glissantes** (environ 12 MW) : soit allonger l'historique
+   de température du contrat (240 h), soit n'utiliser les moyennes que sur les 24 h à prévoir.
+3. **La météo prévue à l'entraînement** : apprendre sur des températures prévues plutôt qu'observées,
+   pour que le modèle connaisse l'erreur de prévision qu'il subira en service.
+4. **Plus de variables météo** : vent, nébulosité, rayonnement, humidité (voir la section suivante).
+5. **Plusieurs graines et une moyenne** pour chaque réseau : le dev est bruité (le LSTM au contrat passe
+   de 904 sur le dev à 711 au test).
+6. **Réglage Optuna du CNN au contrat + température**, qui reprend aujourd'hui le réglage du CNN complet.
 
 ## Déploiement (GitHub Actions → Hugging Face)
 
@@ -278,7 +362,7 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130   # ou /whl/cpu
 uv pip install --python .venv -r requirements-dev.txt
 uv pip install --python .venv --no-deps -e .
-pytest -q                                    # 44 tests
+pytest -q                                    # 45 tests
 ```
 
 Reproduire, dans l'ordre :

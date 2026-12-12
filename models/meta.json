@@ -1,5 +1,5 @@
 {
-  "model": "gru_contrat",
+  "model": "cnn_contrat+temp",
   "window": 168,
   "horizon": 24,
   "features": [
@@ -15,6 +15,10 @@
   "mu": [
     51065.334765,
     13.496579,
+    4.281737,
+    0.385866,
+    13.497173,
+    13.49898,
     -9.8e-05,
     7.6e-05,
     -0.000402,
@@ -24,6 +28,10 @@
   "sigma": [
     10975.539527,
     6.834299,
+    4.598053,
+    1.362516,
+    6.293046,
+    6.203459,
     0.707115,
     0.707099,
     0.706975,
@@ -32,6 +40,10 @@
   ],
   "mu_f": [
     13.496579,
+    4.281737,
+    0.385866,
+    13.497173,
+    13.49898,
     -9.8e-05,
     7.6e-05,
     -0.000402,
@@ -40,17 +52,25 @@
   ],
   "sigma_f": [
     6.834299,
+    4.598053,
+    1.362516,
+    6.293046,
+    6.203459,
     0.707115,
     0.707099,
     0.706975,
     0.707238,
     0.17009
   ],
-  "git_hash": "892f93d",
-  "exported_at": "2026-12-12T12:13:57",
+  "git_hash": "b5903a8",
+  "exported_at": "2026-12-12T14:56:39",
   "colonnes_internes": [
     "consommation_mw",
     "temperature_c",
+    "hdd",
+    "cdd",
+    "temp_moy24",
+    "temp_moy72",
     "h_sin",
     "h_cos",
     "dow_sin",
@@ -58,18 +78,18 @@
     "ferie"
   ],
   "config": {
-    "kind": "gru",
+    "kind": "cnn",
     "window": 168,
-    "features": "contrat",
+    "features": "contrat+temp",
     "use_future": true,
     "residuel": true,
-    "hidden": 128,
-    "layers": 2,
-    "dropout": 0.1257102380313655,
-    "channels": 64,
-    "kernel": 3,
-    "lr": 0.0014863719549367024,
-    "weight_decay": 5.462435288042384e-06,
+    "hidden": 256,
+    "layers": 1,
+    "dropout": 0.03930298322291295,
+    "channels": 32,
+    "kernel": 5,
+    "lr": 0.000803801566988195,
+    "weight_decay": 0.0005525035864774473,
     "batch": 256,
     "epochs": 40,
     "patience": 6,
@@ -82,6 +102,10 @@
     "window": 168,
     "covariates": [
       "temperature_c",
+      "hdd",
+      "cdd",
+      "temp_moy24",
+      "temp_moy72",
       "h_sin",
       "h_cos",
       "dow_sin",
@@ -94,6 +118,10 @@
     "columns": [
       "consommation_mw",
       "temperature_c",
+      "hdd",
+      "cdd",
+      "temp_moy24",
+      "temp_moy72",
       "h_sin",
       "h_cos",
       "dow_sin",
@@ -103,6 +131,10 @@
     "mean": [
       51065.33476478402,
       13.496578947453889,
+      4.281737438539669,
+      0.38586574170939303,
+      13.497173075580353,
+      13.498979634178603,
       -9.843518422617521e-05,
       7.553197319598882e-05,
       -0.0004019216307084017,
@@ -112,6 +144,10 @@
     "std": [
       10975.53952655386,
       6.834298965848271,
+      4.598052529471632,
+      1.362516479266698,
+      6.293046274027838,
+      6.203459341026803,
       0.7071148634285653,
       0.7070986712298185,
       0.7069753342427999,
@@ -128,17 +164,17 @@
     "ferie": "1 si jour férié en France métropolitaine, sinon 0",
     "temp": "température moyenne France (°C) ; pour le lendemain, la prévision météo"
   },
-  "n_params": 189720,
+  "n_params": 111800,
   "entraine_jusqu_au": "2024-12-31 23:00:00+01:00",
   "dev_2023": {
-    "MAE": 712.0,
-    "RMSE": 944.9,
+    "MAE": 697.1,
+    "RMSE": 874.6,
     "MAPE": 1.5
   },
   "test_2024": {
-    "MAE": 765.9,
-    "RMSE": 1099.1,
-    "MAPE": 1.5
+    "MAE": 672.2,
+    "RMSE": 976.9,
+    "MAPE": 1.4
   },
   "ecart_onnx_pytorch": 2.384185791015625e-07,
   "plages_entrainement": {
@@ -805,6 +841,6 @@
       }
     }
   },
-  "mlflow_run_id": "ec61ee8e73ab442d952d88e842e93031",
+  "mlflow_run_id": "b0fa8e6bf8404f569e0d39f9ec5f42bc",
   "registre": "conso-j1@production"
 }

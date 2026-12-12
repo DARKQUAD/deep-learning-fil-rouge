@@ -25,8 +25,8 @@ def test_onnx_egale_pytorch():
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
     rng = np.random.default_rng(0)
-    past = rng.standard_normal((8, 168, 7)).astype(np.float32)
-    fut = rng.standard_normal((8, 24, 6)).astype(np.float32)
+    past = rng.standard_normal((8, 168, len(meta["mu"]))).astype(np.float32)
+    fut = rng.standard_normal((8, 24, len(meta["mu_f"]))).astype(np.float32)
     with torch.no_grad():
         ref = model(torch.from_numpy(past), torch.from_numpy(fut)).numpy()
     sess = ort.InferenceSession(str(MODELS / "model.onnx"), providers=["CPUExecutionProvider"])

@@ -1,0 +1,23 @@
+artifact_path: file:///C:/Users/Utilisateur/Documents/YNOV/M2/Deep%20learning/projet_fil_rouge/mlartifacts/models/m-1af056dc66044bfd916fe20671d6f0ac/artifacts
+flavors:
+  python_function:
+    config:
+      device: null
+    data: data
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pytorch
+    pickle_module_name: mlflow.pytorch.pickle_module
+    python_version: 3.12.11
+  pytorch:
+    code: null
+    model_data: data
+    pytorch_version: 2.13.0+cu130
+mlflow_version: 3.18.0
+model_id: m-1af056dc66044bfd916fe20671d6f0ac
+model_size_bytes: 460707
+model_uuid: m-1af056dc66044bfd916fe20671d6f0ac
+prompts: null
+run_id: b0fa8e6bf8404f569e0d39f9ec5f42bc
+utc_time_created: '2026-12-12 13:56:53.213113'
