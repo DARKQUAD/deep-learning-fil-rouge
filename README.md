@@ -38,13 +38,17 @@ uvicorn api.main:app --port 7860         # API (nécessite models/, produit par 
 | MLP fenêtré (réglage Optuna interrompu à 7 essais) | 768 | 1 047 | 1,54 % |
 | Chronos-3-small / base / large, zéro-shot (fondation) | 750 / 710 / 768 | 1 316 / 1 226 / 1 374 | 1,52 / 1,43 / 1,54 % |
 | AutoGluon 1.6.3 Tabular « best » (prévoit l'écart à la veille) | 687 | 995 | 1,38 % |
+| LSTM lstm_h64_w168 (réglage du GRU repris, non réglé) | 764 | 1 058 | 1,55 % |
 | GRU (Optuna, 16 essais) | 673 | 934 | 1,35 % |
 | CNN-1D (Optuna, 16 essais) | 663 | 911 | 1,35 % |
+| Ensemble automatique sur les 11 modèles (moyenne des 3 meilleurs sur le dev : GRU, CNN, AutoGluon) | 601 | 842 | |
 | **Ensemble GRU + CNN-1D + AutoGluon + Chronos-3-base (moyenne simple, choisie sur le dev)** | **565** | | |
 
 Choix sur le dev 2023 (validation croisée sur 4 plis) : moyenne des 4 modèles 628 MW contre 693 MW pour
 le meilleur seul (GRU). Leurs erreurs sont peu corrélées (Chronos-3 est fort en hiver, AutoGluon en été),
-d'où le gain. Chronos-3-large (1,5 milliard de paramètres) ne fait pas mieux que base, ni sur le dev
+d'où le gain : l'ensemble automatique, qui ne prend que les 3 meilleurs pris un à un (tous des modèles
+entraînés aux erreurs corrélées à 0,7), fait moins bien sur le dev (646 MW) comme sur le test (601 MW).
+SARIMAX a des erreurs indépendantes mais est trop imprécis (1 940 MW) pour recevoir un poids. Chronos-3-large (1,5 milliard de paramètres) ne fait pas mieux que base, ni sur le dev
 (906 contre 786 MW) ni sur le test.
 
 Pistes testées et **non retenues sur le dev** : jeu de variables enrichi (vacances scolaires, température

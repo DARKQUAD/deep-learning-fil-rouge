@@ -1,0 +1,22 @@
+{
+  "name": "Ensemble tous les modèles (moyenne top-3)",
+  "MAE": 675.3998033471719,
+  "RMSE": 844.959700195429,
+  "MAPE": 1.429218480242499,
+  "biais": 207.59969237040934,
+  "fit_seconds": 0.0,
+  "attention": "poids ajustés sur ce même dev (score optimiste)",
+  "candidats": [
+    "AutoGluon Tabular best (écart veille)",
+    "CNN-1D",
+    "GRU",
+    "LSTM",
+    "MLP fenêtré",
+    "SARIMA (1,0,1)(1,1,1)24",
+    "SARIMAX (1,0,1)(1,1,1)24 + temp., calendrier",
+    "SARIMAX (1,0,1)(1,1,1)24 + température",
+    "chronos-3-base zéro-shot",
+    "chronos-3-large zéro-shot",
+    "chronos-3-small zéro-shot"
+  ]
+}

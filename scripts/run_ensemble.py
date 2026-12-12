@@ -44,9 +44,20 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--candidats", nargs="+", help="débuts de noms des méthodes à combiner")
     parser.add_argument("--nom", help="nom de l'ensemble (sinon « Ensemble (<stratégie>) »)")
+    parser.add_argument(
+        "--meteo-prevue",
+        action="store_true",
+        help="mêmes choix (dev à météo observée), mesurés sur results/test_meteo_prevue",
+    )
     args = parser.parse_args()
     dev = {e.name: e for e in load_all(OUT / "dev") if not e.name.startswith(EXCLUDE)}
-    test = {e.name: e for e in load_all(OUT / "test") if not e.name.startswith(EXCLUDE)}
+    test_dir = OUT / ("test_meteo_prevue" if args.meteo_prevue else "test")
+    suffix = " (météo prévue)"
+    test = {
+        e.name.removesuffix(suffix): e
+        for e in load_all(test_dir)
+        if not e.name.startswith(EXCLUDE) and "correction veille" not in e.name
+    }
     names = sorted(set(dev) & set(test))
     if args.candidats:
         names = pick(names, args.candidats)
@@ -71,12 +82,14 @@ def main() -> None:
     comb = STRATEGIES[best](p_dev, y_dev)  # ajusté sur tout le dev
     ref, ref_dev = test[names[0]], dev[names[0]]
     label = f"Ensemble {args.nom} ({best})" if args.nom else f"Ensemble ({best})"
+    label += suffix if args.meteo_prevue else ""
     ev = Evaluation(label, ref.index, y_test, comb.apply(p_test), ref.fold_names)
     ev_dev = Evaluation(label, ref_dev.index, y_dev, comb.apply(p_dev), ref_dev.fold_names)
     ev_dev.extra = {"attention": "poids ajustés sur ce même dev (score optimiste)", "candidats": names}
-    ev_dev.save(OUT / "dev")
+    if not args.meteo_prevue:
+        ev_dev.save(OUT / "dev")
     ev.extra = {"strategie": best, "poids": comb.weights, "mediane": comb.median, "candidats": names}
-    ev.save(OUT / "test")
+    ev.save(test_dir)
     (OUT / "dev" / f"ensemble_retenu{'_' + slug(args.nom) if args.nom else ''}.json").write_text(
         json.dumps({"strategie": best, "poids": comb.weights}, indent=2, ensure_ascii=False), encoding="utf-8"
     )
@@ -86,7 +99,7 @@ def main() -> None:
         mlflow.log_dict(comb.weights, "poids.json")
         tracking.log_evaluation(ev, figures=True)
     print("poids :", {k: round(v, 3) for k, v in comb.weights.items()})
-    print(score_table([ev] + [test[n] for n in comb.weights]).round(1))
+    print(score_table([ev] + [test[n] for n in comb.weights]).round(1).to_string())
 
 
 if __name__ == "__main__":
