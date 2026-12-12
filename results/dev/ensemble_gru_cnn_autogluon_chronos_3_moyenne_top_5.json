@@ -1,0 +1,15 @@
+{
+  "name": "Ensemble GRU + CNN + AutoGluon + Chronos-3 (moyenne top-5)",
+  "MAE": 628.0224898372666,
+  "RMSE": 799.2188928985879,
+  "MAPE": 1.3248196390028741,
+  "biais": 182.2840849865149,
+  "fit_seconds": 0.0,
+  "attention": "poids ajustés sur ce même dev (score optimiste)",
+  "candidats": [
+    "AutoGluon Tabular best (écart veille)",
+    "CNN-1D",
+    "GRU",
+    "chronos-3-base zéro-shot"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "MLP fenêtré + correction veille",
+  "MAE": 772.9695926413108,
+  "RMSE": 1055.930892188804,
+  "MAPE": 1.5516861055784552,
+  "biais": 69.2284784573954,
+  "fit_seconds": 67.28093409999929,
+  "correction_a": 0.0,
+  "correction_b": 0.2,
+  "dev_MAE_avant": 925.5479932372612,
+  "dev_MAE_apres": 919.7086213798766
+}

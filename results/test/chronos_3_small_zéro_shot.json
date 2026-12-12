@@ -1,0 +1,11 @@
+{
+  "name": "chronos-3-small zéro-shot",
+  "MAE": 749.5750093005952,
+  "RMSE": 1315.8437533988892,
+  "MAPE": 1.5160928298187648,
+  "biais": 48.647013346354164,
+  "fit_seconds": 0.15208470000288798,
+  "model_id": "amazon/chronos-3-small",
+  "context_hours": 2048,
+  "covariables": true
+}

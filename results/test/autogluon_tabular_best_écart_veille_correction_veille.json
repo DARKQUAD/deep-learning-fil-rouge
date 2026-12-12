@@ -1,0 +1,12 @@
+{
+  "name": "AutoGluon Tabular best (écart veille) + correction veille",
+  "MAE": 688.0962598850934,
+  "RMSE": 1003.6970199437928,
+  "MAPE": 1.3797815192697893,
+  "biais": 89.00424184894983,
+  "fit_seconds": 3631.994971699999,
+  "correction_a": 0.0,
+  "correction_b": 0.3,
+  "dev_MAE_avant": 783.0093729488906,
+  "dev_MAE_apres": 774.6151845892805
+}

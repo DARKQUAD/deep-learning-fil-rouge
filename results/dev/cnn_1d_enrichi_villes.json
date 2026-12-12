@@ -1,0 +1,31 @@
+{
+  "name": "CNN-1D [enrichi+villes]",
+  "MAE": 889.7175154112965,
+  "RMSE": 1132.4171928457392,
+  "MAPE": 1.8833673304492573,
+  "biais": 319.7745001288025,
+  "fit_seconds": 258.6821557000021,
+  "n_params": 268248,
+  "config": {
+    "kind": "cnn",
+    "window": 336,
+    "features": "enrichi+villes",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 256,
+    "layers": 1,
+    "dropout": 0.03930298322291295,
+    "channels": 32,
+    "kernel": 5,
+    "lr": 0.000803801566988195,
+    "weight_decay": 0.0005525035864774473,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "3630042fc6b842d4b86b33ad955232e3"
+}

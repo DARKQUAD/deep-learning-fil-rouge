@@ -6,8 +6,9 @@ Projet fil rouge Deep Learning (Ynov M2). Chaque jour à **minuit**, prévoir la
 **heure par heure pour les 24 heures suivantes** (MW), à partir de l'historique et de la météo prévue.
 Formulation détaillée : [docs/formulation.md](docs/formulation.md).
 
-> **État : en cours.** Baselines et SARIMAX terminés ; réglage des réseaux, AutoGluon et modèles de
-> fondation en cours de calcul. Voir [Reprendre le projet](#reprendre-le-projet).
+> **État :** baselines, SARIMAX, réseaux (GRU, CNN-1D, MLP, LSTM), AutoGluon Tabular, Chronos-3 et
+> ensemble mesurés. Reste : AutoGluon TimeSeries, Timestral / TiRex-2 / T0 sur les 12 plis, modèle final
+> ONNX. Voir [Reprendre le projet](#reprendre-le-projet).
 
 ## En 3 commandes
 
@@ -34,14 +35,24 @@ uvicorn api.main:app --port 7860         # API (nécessite models/, produit par 
 | Naïve : même heure la veille (référence) | 2 486 | 3 625 | 5 % |
 | SARIMA (1,0,1)(1,1,1)24 | 2 126 | 3 132 | 4 % |
 | SARIMAX + température, calendrier (retenu sur le dev) | **1 933** | 2 640 | 4 % |
-| MLP fenêtré, GRU, LSTM, CNN-1D | *en cours* | | |
-| AutoGluon 1.6.3 Tabular / TimeSeries, AutoGluon nightly 1.6.4 (T0, Toto-2) | *en cours* | | |
-| Modèles de fondation zéro-shot : Chronos-3 (tiny → large), Timestral (28M → 209M), TiRex-2, T0 | *en cours* | | |
-| Ensemble choisi par validation croisée sur le dev | *en cours* | | |
+| MLP fenêtré (réglage Optuna interrompu à 7 essais) | 768 | 1 047 | 1,54 % |
+| Chronos-3-small / base / large, zéro-shot (fondation) | 750 / 710 / 768 | 1 316 / 1 226 / 1 374 | 1,52 / 1,43 / 1,54 % |
+| AutoGluon 1.6.3 Tabular « best » (prévoit l'écart à la veille) | 687 | 995 | 1,38 % |
+| GRU (Optuna, 16 essais) | 673 | 934 | 1,35 % |
+| CNN-1D (Optuna, 16 essais) | 663 | 911 | 1,35 % |
+| **Ensemble GRU + CNN-1D + AutoGluon + Chronos-3-base (moyenne simple, choisie sur le dev)** | **565** | | |
 
-Premiers chiffres sur le dev 2023 (choix seulement) : GRU réglé 816 MW (6 essais Optuna sur 64), AutoGluon
-Tabular 793 MW ; sur le seul pli de février 2023, Chronos-3-small 712 MW, T0 813 MW, Timestral-28M 856 MW,
-TiRex-2 1 103 MW (zéro-shot, avec température et calendrier).
+Choix sur le dev 2023 (validation croisée sur 4 plis) : moyenne des 4 modèles 628 MW contre 693 MW pour
+le meilleur seul (GRU). Leurs erreurs sont peu corrélées (Chronos-3 est fort en hiver, AutoGluon en été),
+d'où le gain. Chronos-3-large (1,5 milliard de paramètres) ne fait pas mieux que base, ni sur le dev
+(906 contre 786 MW) ni sur le test.
+
+Pistes testées et **non retenues sur le dev** : jeu de variables enrichi (vacances scolaires, température
+pondérée par la population : GRU 844 contre 693 MW, CNN 890 contre 744 MW) ; correction par l'erreur de la
+veille (±1 %, pas de gain fiable, `results/correction_veille.csv`) ; LSTM h64 w168 (825 MW sur le dev).
+
+**En conditions réelles (température prévue la veille, `results/test_meteo_prevue/`)** : GRU 716 MW,
+CNN-1D 724 MW, Chronos-3-small 833 MW, soit 6 à 11 % de plus qu'avec la température observée.
 
 Contrôle : sur les plis du TP3 (janvier, mai, août 2024) on retrouve les chiffres du cours
 (veille 2 877, J-7 3 774, dernière valeur 4 420 MW).

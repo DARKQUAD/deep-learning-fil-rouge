@@ -1,0 +1,12 @@
+{
+  "name": "GRU + correction veille (météo prévue)",
+  "MAE": 717.0665796950323,
+  "RMSE": 1000.7146315606544,
+  "MAPE": 1.426757503474978,
+  "biais": 141.81736200605764,
+  "fit_seconds": 633.2068598000005,
+  "correction_a": 0.0,
+  "correction_b": 0.2,
+  "dev_MAE_avant": 692.8893744149243,
+  "dev_MAE_apres": 689.0619316283946
+}

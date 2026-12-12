@@ -1,0 +1,9 @@
+{
+  "strategie": "moyenne top-5",
+  "poids": {
+    "GRU": 0.25,
+    "CNN-1D": 0.25,
+    "AutoGluon Tabular best (écart veille)": 0.25,
+    "chronos-3-base zéro-shot": 0.25
+  }
+}

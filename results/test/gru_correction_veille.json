@@ -1,0 +1,12 @@
+{
+  "name": "GRU + correction veille",
+  "MAE": 679.939333257355,
+  "RMSE": 937.9348121345082,
+  "MAPE": 1.3594692129648998,
+  "biais": 104.20381462673792,
+  "fit_seconds": 662.6840393999992,
+  "correction_a": 0.0,
+  "correction_b": 0.2,
+  "dev_MAE_avant": 692.8893744149243,
+  "dev_MAE_apres": 689.0619316283946
+}

@@ -1,0 +1,31 @@
+{
+  "name": "GRU",
+  "MAE": 672.8937297117167,
+  "RMSE": 933.9206078498963,
+  "MAPE": 1.3485013530666847,
+  "biais": 135.8869407108019,
+  "fit_seconds": 662.6840393999992,
+  "n_params": 227736,
+  "config": {
+    "kind": "gru",
+    "window": 168,
+    "features": "complet",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 128,
+    "layers": 2,
+    "dropout": 0.1257102380313655,
+    "channels": 64,
+    "kernel": 3,
+    "lr": 0.0014863719549367024,
+    "weight_decay": 5.462435288042384e-06,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "417d8cdf8659412bb792cdb20bb8f1da"
+}

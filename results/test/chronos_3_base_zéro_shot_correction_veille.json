@@ -1,0 +1,12 @@
+{
+  "name": "chronos-3-base zéro-shot + correction veille",
+  "MAE": 713.622670798327,
+  "RMSE": 1248.4948590639488,
+  "MAPE": 1.4356045830133402,
+  "biais": 30.367492869543472,
+  "fit_seconds": 0.1555093000006309,
+  "correction_a": 0.0,
+  "correction_b": 0.1,
+  "dev_MAE_avant": 785.8772553943452,
+  "dev_MAE_apres": 784.5563327365455
+}

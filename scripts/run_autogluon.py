@@ -18,7 +18,7 @@ import pandas as pd
 from conso import tracking
 from conso.automl import AGTabularForecaster, AGTimeSeriesForecaster
 from conso.features import load_frame
-from conso.protocol import dev_folds, evaluate, score_table, test_folds
+from conso.protocol import dev_folds, evaluate, load_weather_forecast, score_table, test_folds
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results"
@@ -46,7 +46,7 @@ def make(cfg: dict, name: str, num_gpus: int):
     return lambda _: AGTimeSeriesForecaster(name=name, **cfg)
 
 
-def run(names: list[str], variants: dict, folds, split: str, frame, num_gpus: int):
+def run(names: list[str], variants: dict, folds, split: str, frame, num_gpus: int, weather=None):
     evals = []
     for name in names:
         boards = []
@@ -56,7 +56,10 @@ def run(names: list[str], variants: dict, folds, split: str, frame, num_gpus: in
             lb.insert(0, "pli", fold.name)
             boards.append(lb)
 
-        ev = evaluate(make(variants[name], name, num_gpus), frame, folds, on_fold=keep)
+        ev = evaluate(make(variants[name], name, num_gpus), frame, folds, on_fold=keep, weather=weather)
+        if weather is not None:
+            ev.name += " (météo prévue)"
+            split = "test_meteo_prevue"
         ev.save(OUT / split)
         evals.append(ev)
         board = pd.concat(boards)
@@ -81,6 +84,7 @@ def main() -> None:
         default="all",
         help="test : variante(s) retenue(s) à évaluer",
     )
+    parser.add_argument("--meteo-prevue", action="store_true", help="test : température prévue la veille")
     args = parser.parse_args()
     frame = load_frame()
     if args.split == "dev":
@@ -103,7 +107,8 @@ def main() -> None:
             args.family, ["retenu_tabular", "retenu_timeseries"]
         )
         names = [choice[k] for k in wanted if choice.get(k)]
-        evals = run(names, DEV_VARIANTS, test_folds(frame.index), "test", frame, args.gpus)
+        weather = load_weather_forecast() if args.meteo_prevue else None
+        evals = run(names, DEV_VARIANTS, test_folds(frame.index), "test", frame, args.gpus, weather)
         print(score_table(evals).round(1))
 
 

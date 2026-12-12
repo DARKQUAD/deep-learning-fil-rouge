@@ -1,0 +1,11 @@
+{
+  "name": "chronos-3-large zéro-shot",
+  "MAE": 906.3073265438989,
+  "RMSE": 1564.0896683900996,
+  "MAPE": 1.9467815904132904,
+  "biais": 196.71368698846726,
+  "fit_seconds": 86.13915700000325,
+  "model_id": "amazon/chronos-3-large",
+  "context_hours": 2048,
+  "covariables": true
+}

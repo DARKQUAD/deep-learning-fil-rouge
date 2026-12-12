@@ -1,0 +1,12 @@
+{
+  "name": "CNN-1D + correction veille (météo prévue)",
+  "MAE": 712.7550216198078,
+  "RMSE": 1001.4409722604082,
+  "MAPE": 1.4208608437512105,
+  "biais": 160.0858356990796,
+  "fit_seconds": 523.0235386999993,
+  "correction_a": 0.0,
+  "correction_b": 0.1,
+  "dev_MAE_avant": 744.3225888779431,
+  "dev_MAE_apres": 743.0548016719517
+}

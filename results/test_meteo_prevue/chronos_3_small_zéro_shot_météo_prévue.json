@@ -1,0 +1,11 @@
+{
+  "name": "chronos-3-small zéro-shot (météo prévue)",
+  "MAE": 832.7365732344371,
+  "RMSE": 1414.5262981598992,
+  "MAPE": 1.6738911138099146,
+  "biais": 89.30516512431795,
+  "fit_seconds": 39.76479970000037,
+  "model_id": "amazon/chronos-3-small",
+  "context_hours": 2048,
+  "covariables": true
+}
