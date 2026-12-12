@@ -1,5 +1,5 @@
 {
-  "name": "Ensemble GRU + CNN + AutoGluon + Chronos-3 (moyenne top-5)",
+  "name": "Ensemble GRU + CNN + AutoGluon + Chronos-3 (moyenne top-4)",
   "MAE": 628.0224898372666,
   "RMSE": 799.2188928985879,
   "MAPE": 1.3248196390028741,

@@ -1,0 +1,12 @@
+{
+  "name": "chronos-3-base zéro-shot + correction veille (météo prévue)",
+  "MAE": 822.8247877817299,
+  "RMSE": 1384.078216435959,
+  "MAPE": 1.646599175736791,
+  "biais": 91.33091217525448,
+  "fit_seconds": 59.63544470000488,
+  "correction_a": 0.0,
+  "correction_b": 0.1,
+  "dev_MAE_avant": 785.8772553943452,
+  "dev_MAE_apres": 784.5563327365455
+}

@@ -1,5 +1,5 @@
 {
-  "strategie": "moyenne top-5",
+  "strategie": "moyenne top-4",
   "poids": {
     "GRU": 0.25,
     "CNN-1D": 0.25,

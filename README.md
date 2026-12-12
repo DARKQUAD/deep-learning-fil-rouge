@@ -42,7 +42,7 @@ uvicorn api.main:app --port 7860         # API (nécessite models/, produit par 
 | GRU (Optuna, 16 essais) | 673 | 934 | 1,35 % |
 | CNN-1D (Optuna, 16 essais) | 663 | 911 | 1,35 % |
 | Ensemble automatique sur les 11 modèles (moyenne des 3 meilleurs sur le dev : GRU, CNN, AutoGluon) | 601 | 842 | |
-| **Ensemble GRU + CNN-1D + AutoGluon + Chronos-3-base (moyenne simple, choisie sur le dev)** | **565** | | |
+| **Ensemble GRU + CNN-1D + AutoGluon + Chronos-3-base (moyenne simple, choisie sur le dev)** | **565** | 807 | 1,1 % |
 
 Choix sur le dev 2023 (validation croisée sur 4 plis) : moyenne des 4 modèles 628 MW contre 693 MW pour
 le meilleur seul (GRU). Leurs erreurs sont peu corrélées (Chronos-3 est fort en hiver, AutoGluon en été),
@@ -55,8 +55,20 @@ Pistes testées et **non retenues sur le dev** : jeu de variables enrichi (vacan
 pondérée par la population : GRU 844 contre 693 MW, CNN 890 contre 744 MW) ; correction par l'erreur de la
 veille (±1 %, pas de gain fiable, `results/correction_veille.csv`) ; LSTM h64 w168 (825 MW sur le dev).
 
-**En conditions réelles (température prévue la veille, `results/test_meteo_prevue/`)** : GRU 716 MW,
-CNN-1D 724 MW, Chronos-3-small 833 MW, soit 6 à 11 % de plus qu'avec la température observée.
+**En conditions réelles (température prévue la veille, `results/test_meteo_prevue/`)** :
+
+| Méthode | MAE | RMSE | MAPE |
+|---|---|---|---|
+| Chronos-3-base | 825 | 1 372 | 1,7 % |
+| CNN-1D | 724 | 1 013 | 1,4 % |
+| GRU | 716 | 1 006 | 1,4 % |
+| AutoGluon Tabular best | 706 | 1 017 | 1,4 % |
+| **Ensemble GRU + CNN + AutoGluon + Chronos-3 (mêmes poids, choisis sur le dev)** | **624** | 906 | **1,2 %** |
+
+Soit 6 à 16 % d'erreur en plus qu'avec la température observée : c'est le prix de la météo prévue. Repère
+extérieur : la prévision J-1 officielle de RTE affiche environ 2,2 % de MAPE sur 2019-2026 (projet WattCast ;
+périodes différentes, comparaison indicative). Le pli de janvier 2024 garde la température observée (trou
+dans les archives de prévisions).
 
 Contrôle : sur les plis du TP3 (janvier, mai, août 2024) on retrouve les chiffres du cours
 (veille 2 877, J-7 3 774, dernière valeur 4 420 MW).

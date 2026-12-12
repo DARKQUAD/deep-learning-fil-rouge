@@ -1,0 +1,8 @@
+{
+  "name": "AutoGluon Tabular best (écart veille) (météo prévue)",
+  "MAE": 705.814948885539,
+  "RMSE": 1016.996602531862,
+  "MAPE": 1.4068858877743593,
+  "biais": 144.2757170679018,
+  "fit_seconds": 3656.383572499981
+}

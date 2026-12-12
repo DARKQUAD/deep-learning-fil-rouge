@@ -1,11 +1,11 @@
 {
-  "name": "Ensemble GRU + CNN + AutoGluon + Chronos-3 (moyenne top-5)",
+  "name": "Ensemble GRU + CNN + AutoGluon + Chronos-3 (moyenne top-4)",
   "MAE": 564.8626506496404,
   "RMSE": 806.9092041081708,
   "MAPE": 1.1381202239860186,
   "biais": 129.7219335488249,
   "fit_seconds": 0.0,
-  "strategie": "moyenne top-5",
+  "strategie": "moyenne top-4",
   "poids": {
     "GRU": 0.25,
     "CNN-1D": 0.25,

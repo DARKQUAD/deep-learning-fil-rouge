@@ -1,0 +1,6 @@
+{
+  "GRU": 0.25,
+  "CNN-1D": 0.25,
+  "AutoGluon Tabular best (\u00e9cart veille)": 0.25,
+  "chronos-3-base z\u00e9ro-shot": 0.25
+}

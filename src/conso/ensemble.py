@@ -97,6 +97,9 @@ def cross_validate(preds: dict, y: np.ndarray, folds: np.ndarray) -> pd.DataFram
     """MAE de chaque stratégie, ajustée sur les autres plis dev et mesurée sur le pli laissé de côté."""
     rows = []
     for name, fit in STRATEGIES.items():
+        k = name.rsplit("top-", 1)[-1]
+        if k.isdigit() and int(k) > len(preds):  # « top-5 » sur 4 modèles = top-4 : doublon trompeur
+            continue
         errs = []
         for f in np.unique(folds):
             tr, va = folds != f, folds == f

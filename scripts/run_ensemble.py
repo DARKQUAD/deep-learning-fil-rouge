@@ -15,6 +15,7 @@ servir qu'à régler la correction de la veille, pas à juger l'ensemble).
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 from pathlib import Path
 
@@ -54,7 +55,7 @@ def main() -> None:
     test_dir = OUT / ("test_meteo_prevue" if args.meteo_prevue else "test")
     suffix = " (météo prévue)"
     test = {
-        e.name.removesuffix(suffix): e
+        e.name.removesuffix(suffix): dataclasses.replace(e, name=e.name.removesuffix(suffix))
         for e in load_all(test_dir)
         if not e.name.startswith(EXCLUDE) and "correction veille" not in e.name
     }

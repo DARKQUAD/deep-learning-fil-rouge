@@ -1,10 +1,8 @@
 stratégie,MAE validation croisée dev
+moyenne top-4,628.0224898372666
 moyenne top-3,646.5160134205098
-moyenne top-4,651.4625942911841
-moyenne top-5,656.6679547061933
 médiane top-3,656.9489781127992
-médiane top-5,666.3096756048684
-poids optimisés,674.1818349598865
+poids optimisés,665.4404685872721
+sélection gloutonne,665.6349314158416
 meilleur modèle seul,692.8893744149243
-sélection gloutonne,698.4070301515104
 moyenne top-2,720.532673522635

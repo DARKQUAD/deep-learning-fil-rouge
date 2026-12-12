@@ -1,0 +1,22 @@
+{
+  "name": "Ensemble GRU + CNN + AutoGluon + Chronos-3 (moyenne top-4) (météo prévue)",
+  "MAE": 623.6021470010242,
+  "RMSE": 906.0437606060093,
+  "MAPE": 1.240388282359743,
+  "biais": 149.20703475926578,
+  "fit_seconds": 0.0,
+  "strategie": "moyenne top-4",
+  "poids": {
+    "GRU": 0.25,
+    "CNN-1D": 0.25,
+    "AutoGluon Tabular best (écart veille)": 0.25,
+    "chronos-3-base zéro-shot": 0.25
+  },
+  "mediane": false,
+  "candidats": [
+    "AutoGluon Tabular best (écart veille)",
+    "CNN-1D",
+    "GRU",
+    "chronos-3-base zéro-shot"
+  ]
+}
