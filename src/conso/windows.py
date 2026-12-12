@@ -26,6 +26,11 @@ FEATURE_SETS: dict[str, list[str]] = {
     # Contrat du service (atelier J4) : 168 h x 7 en entrée (consommation + ces 6 colonnes), 24 h x 6 pour
     # le lendemain. sin/cos « du jour » = jour de la semaine. C'est le jeu du modèle déployé.
     "contrat": ["temperature_c", "h_sin", "h_cos", "dow_sin", "dow_cos", "ferie"],
+    # Contrat + variables déduites de la seule température reçue (degrés-jours, moyennes 24 h et 72 h) :
+    # calculables par le service à partir des 168 + 24 heures du contrat.
+    "contrat+temp": TEMP_COLS + ["h_sin", "h_cos", "dow_sin", "dow_cos", "ferie"],
+    # Contrat + températures des 8 villes (le « lieu ») : demanderait d'élargir le contrat.
+    "contrat+villes": TEMP_COLS + CITY_COLS + ["h_sin", "h_cos", "dow_sin", "dow_cos", "ferie"],
     # Jeu enrichi : température pondérée par la population et vacances scolaires (données dès fin 2017,
     # donc à utiliser avec au plus 5 ans d'historique pour les plis 2023-2024).
     "enrichi": TEMP_COLS + TEMP_EXTRA_COLS + CALENDAR_COLS + VACANCES_COLS,

@@ -24,6 +24,8 @@ MODELS = {
     "nhits": (NHITSForecaster, "nixtla"),
     "mstl": (MSTLForecaster, "nixtla"),
     "tide": (TiDEForecaster, "darts"),
+    "nhits-villes": (lambda: NHITSForecaster(villes=True), "nixtla"),
+    "tide-villes": (lambda: TiDEForecaster(villes=True), "darts"),
 }
 
 

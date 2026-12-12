@@ -21,6 +21,33 @@ from pathlib import Path
 import numpy as np
 
 WINDOW, HORIZON, N_FEATURES = 168, 24, 7
+HDD_BASE, CDD_BASE = 16.0, 22.0  # mêmes seuils que l'entraînement (conso.features)
+CONTRAT = ["consommation_mw", "temperature_c", "h_sin", "h_cos", "dow_sin", "dow_cos", "ferie"]
+
+
+def moyenne_glissante(x: np.ndarray, n: int) -> np.ndarray:
+    """Moyenne des ``n`` dernières heures (heure courante comprise), comme ``rolling(n, min_periods=1)``."""
+    c = np.concatenate([[0.0], np.cumsum(x)])
+    i = np.arange(1, len(x) + 1)
+    lo = np.maximum(i - n, 0)
+    return (c[i] - c[lo]) / (i - lo)
+
+
+def colonnes(history, future) -> dict[str, np.ndarray]:
+    """Les 192 heures (168 passées + 24 à prévoir), par variable, et les variables déduites de la
+    température : degrés-jours de chauffage (< 16 °C) et de climatisation (> 22 °C), moyennes sur 24 h et
+    72 h (inertie des bâtiments). Les 71 premières heures n'ont pas 72 h de passé : leur moyenne porte sur
+    les heures disponibles (écart mesuré, négligeable : voir tests/entrainement/test_inference.py)."""
+    h = np.asarray(history, dtype="float64")
+    f = np.asarray(future, dtype="float64")
+    cols = {name: np.concatenate([h[:, i], f[:, i - 1]]) for i, name in enumerate(CONTRAT) if i > 0}
+    cols["consommation_mw"] = np.concatenate([h[:, 0], np.full(len(f), np.nan)])
+    t = cols["temperature_c"]
+    cols["hdd"] = np.maximum(HDD_BASE - t, 0.0)
+    cols["cdd"] = np.maximum(t - CDD_BASE, 0.0)
+    cols["temp_moy24"] = moyenne_glissante(t, 24)
+    cols["temp_moy72"] = moyenne_glissante(t, 72)
+    return cols
 
 
 def lire_meta(dossier: str | Path) -> dict:
@@ -44,9 +71,16 @@ def predire_naive(history) -> list[float]:
 
 
 def normaliser(history, future, meta: dict) -> tuple[np.ndarray, np.ndarray]:
-    """Entrées du réseau ``(1, 168, 7)`` et ``(1, 24, 6)``, normalisées avec les ``mu``/``sigma`` du train."""
-    h = (np.asarray(history, dtype="float64") - meta["mu"]) / meta["sigma"]
-    f = (np.asarray(future, dtype="float64") - meta["mu_f"]) / meta["sigma_f"]
+    """Entrées ``(1, 168, n)`` et ``(1, 24, n - 1)`` du réseau, normalisées avec ``mu``/``sigma`` du train.
+
+    ``meta["colonnes_internes"]`` donne les colonnes vues par le réseau (les 7 du contrat, éventuellement
+    suivies de variables déduites de la température) ; ``mu``/``sigma`` sont dans cet ordre.
+    """
+    names = meta.get("colonnes_internes", CONTRAT)
+    cols = colonnes(history, future)
+    x = np.stack([cols[n] for n in names], axis=1)
+    h = (x[:WINDOW] - meta["mu"]) / meta["sigma"]
+    f = (x[WINDOW:, 1:] - meta["mu_f"]) / meta["sigma_f"]
     return h.astype("float32")[None], f.astype("float32")[None]
 
 

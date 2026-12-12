@@ -1,0 +1,31 @@
+{
+  "name": "GRU [contrat+villes]",
+  "MAE": 810.771313023515,
+  "RMSE": 1091.9661506384273,
+  "MAPE": 1.7389467687594646,
+  "biais": 245.55632326295787,
+  "fit_seconds": 191.36538990000554,
+  "n_params": 231192,
+  "config": {
+    "kind": "gru",
+    "window": 168,
+    "features": "contrat+villes",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 128,
+    "layers": 2,
+    "dropout": 0.1257102380313655,
+    "channels": 64,
+    "kernel": 3,
+    "lr": 0.0014863719549367024,
+    "weight_decay": 5.462435288042384e-06,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "78287fde58c94907b3ba5fdad2f26fca"
+}

@@ -3,7 +3,9 @@
 Le modèle déployé respecte le contrat du service (atelier J4) : 168 h x 7 variables en entrée
 (consommation, température, sin/cos de l'heure, sin/cos du jour de la semaine, férié), 24 h x 6 pour
 le lendemain. Son réglage vient de ``configs/<famille>.json`` (choisi sur les plis dev 2023) avec le jeu
-de variables « contrat ». Il est entraîné sur les ``years`` dernières années jusqu'au 31/12/2024 ; les 14
+de variables « contrat » ou « contrat+temp » (les 7 variables, plus degrés-jours et moyennes glissantes
+de température, que le service déduit lui-même de la température reçue).
+Il est entraîné sur les ``years`` dernières années jusqu'au 31/12/2024 ; les 14
 derniers jours servent à l'early stopping.
 
 Sorties dans ``models/`` : ``model.onnx``, ``model.pt``, ``meta.json`` (l'étiquette lue par l'API),
@@ -156,6 +158,7 @@ Run MLflow : `{meta.get("mlflow_run_id")}` ; registre `{REGISTERED}@{ALIAS}`.
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--kind", default="gru", choices=["gru", "lstm", "cnn", "mlp"])
+    parser.add_argument("--features", default="contrat", choices=["contrat", "contrat+temp"])
     parser.add_argument("--naive", action="store_true", help="exporte la baseline (meta.json seul)")
     args = parser.parse_args()
     if args.naive:
@@ -168,10 +171,11 @@ def main() -> None:
     from conso.export import check_equivalence, export_onnx, reference_by_month, write_metadata
     from conso.features import TARGET, load_frame
     from conso.nets import NetConfig, NetForecaster, count_params, train_net
+    from conso.windows import FEATURE_SETS
 
     params = json.loads((ROOT / "configs" / f"{args.kind}.json").read_text(encoding="utf-8"))["params"]
-    cfg = dataclasses.replace(NetConfig(kind=args.kind, **params), features="contrat", window=168)
-    name = NetForecaster.LABELS[args.kind] + " [contrat]"
+    cfg = dataclasses.replace(NetConfig(kind=args.kind, **params), features=args.features, window=168)
+    name = NetForecaster.LABELS[args.kind] + f" [{args.features}]"
     frame = load_frame()
     spec = cfg.spec()
     mlflow = tracking.setup()
@@ -197,7 +201,7 @@ def main() -> None:
             cfg,
             spec,
             scaler,
-            model_name=f"{args.kind}_contrat",
+            model_name=f"{args.kind}_{args.features}",
             git_hash=git_short_hash(),
             encodage=ENCODAGE,
             n_params=count_params(model),
@@ -215,7 +219,8 @@ def main() -> None:
         (MODELS / "README.md").write_text(model_card(meta), encoding="utf-8")
 
         # Requête du 1er mai 2024 et prévision PyTorch attendue : le test du service la rejoue.
-        req, s = request_for_day(frame, JOUR_TEST, spec.past_cols, spec.future_cols)
+        contrat = FEATURE_SETS["contrat"]  # la requête suit toujours le contrat (7 et 6 colonnes)
+        req, s = request_for_day(frame, JOUR_TEST, [TARGET, *contrat], contrat)
         sys.path.insert(0, str(ROOT / "src"))
         from inference import normaliser
 

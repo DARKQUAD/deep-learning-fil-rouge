@@ -1,0 +1,31 @@
+{
+  "name": "CNN-1D [contrat+temp]",
+  "MAE": 672.1571520958477,
+  "RMSE": 976.8676304448846,
+  "MAPE": 1.3514229602773153,
+  "biais": 65.02508918557378,
+  "fit_seconds": 277.5637809999753,
+  "n_params": 111800,
+  "config": {
+    "kind": "cnn",
+    "window": 168,
+    "features": "contrat+temp",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 256,
+    "layers": 1,
+    "dropout": 0.03930298322291295,
+    "channels": 32,
+    "kernel": 5,
+    "lr": 0.000803801566988195,
+    "weight_decay": 0.0005525035864774473,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "6de39a0b3ecd418ab922670083e35c35"
+}

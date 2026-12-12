@@ -1,0 +1,8 @@
+{
+  "name": "NHITS (Nixtla neuralforecast) + villes",
+  "MAE": 805.8880033947173,
+  "RMSE": 1050.0391460481114,
+  "MAPE": 1.6881807639041333,
+  "biais": -157.0464622860863,
+  "fit_seconds": 159.0958642000187
+}

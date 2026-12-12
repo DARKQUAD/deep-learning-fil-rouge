@@ -101,7 +101,8 @@ def write_metadata(
 
     pos = [scaler.columns.index(c) for c in spec.past_cols]
     mu, sd = np.asarray(scaler.mean)[pos], np.asarray(scaler.std)[pos]
-    contract = list(spec.covariates) == FEATURE_SETS["contrat"]
+    # Jeux servis par le contrat : leurs colonnes internes se déduisent des 7 variables reçues.
+    contract = list(spec.covariates) in (FEATURE_SETS["contrat"], FEATURE_SETS["contrat+temp"])
     meta = {
         "model": model_name,
         "window": spec.window,

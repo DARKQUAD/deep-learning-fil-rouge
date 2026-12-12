@@ -116,7 +116,7 @@ def main() -> None:
                 cfg = best_config(kind, seed)
                 if args.features:
                     cfg = dataclasses.replace(cfg, features=args.features)
-                if args.features == "contrat":  # le contrat du service fixe la fenêtre à 168 h
+                if args.features and args.features.startswith("contrat"):  # fenêtre de 168 h
                     cfg = dataclasses.replace(cfg, window=168)
                 label = NetForecaster.LABELS[kind] + suffix
                 name = label if seed == 0 else f"{label} (graine {seed})"

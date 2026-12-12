@@ -19,10 +19,11 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from .features import CALENDAR_COLS, TARGET, TEMP_COLS, H
+from .features import CALENDAR_COLS, CITY_COLS, TARGET, TEMP_COLS, H
 from .protocol import Forecaster
 
 COVARIATES = TEMP_COLS + CALENDAR_COLS
+COVARIATES_VILLES = TEMP_COLS + CITY_COLS + CALENDAR_COLS  # + températures des 8 villes
 
 
 def _cov(frame: pd.DataFrame, lo: int, hi: int) -> np.ndarray:
@@ -105,13 +106,15 @@ class MoiraiZeroShot(Forecaster):
 # --- Nixtla ------------------------------------------------------------------------------------------
 
 
-def _long(frame: pd.DataFrame, lo: int, hi: int, with_target: bool = True) -> pd.DataFrame:
+def _long(
+    frame: pd.DataFrame, lo: int, hi: int, with_target: bool = True, cols: list[str] = COVARIATES
+) -> pd.DataFrame:
     """Format long de Nixtla (unique_id, ds, y, covariables), horodatage UTC sans fuseau."""
     part = frame.iloc[lo:hi]
     df = pd.DataFrame({"unique_id": "france", "ds": part.index.tz_convert("UTC").tz_localize(None)})
     if with_target:
         df["y"] = part[TARGET].to_numpy(dtype=np.float32)
-    for c in COVARIATES:
+    for c in cols:
         df[c] = part[c].to_numpy(dtype=np.float32)
     return df
 
@@ -119,9 +122,10 @@ def _long(frame: pd.DataFrame, lo: int, hi: int, with_target: bool = True) -> pd
 class NHITSForecaster(Forecaster):
     """NHITS (neuralforecast) : entraîné une fois par pli sur ``years`` ans, prévu chaque jour à minuit."""
 
-    def __init__(self, years: float = 3.0, max_steps: int = 1500, seed: int = 0):
+    def __init__(self, years: float = 3.0, max_steps: int = 1500, seed: int = 0, villes: bool = False):
         self.years, self.max_steps, self.seed = years, max_steps, seed
-        self.name = "NHITS (Nixtla neuralforecast)"
+        self.cols = COVARIATES_VILLES if villes else COVARIATES
+        self.name = "NHITS (Nixtla neuralforecast)" + (" + villes" if villes else "")
 
     def fit(self, train: pd.DataFrame) -> None:
         from neuralforecast import NeuralForecast
@@ -132,7 +136,7 @@ class NHITSForecaster(Forecaster):
         model = NHITS(
             h=H,
             input_size=168,
-            futr_exog_list=COVARIATES,
+            futr_exog_list=self.cols,
             scaler_type="robust",
             max_steps=self.max_steps,
             val_check_steps=100,
@@ -145,11 +149,11 @@ class NHITSForecaster(Forecaster):
             enable_model_summary=False,
         )
         self.nf = NeuralForecast(models=[model], freq="h")
-        self.nf.fit(df=_long(train, lo, len(train)), val_size=7 * H)
+        self.nf.fit(df=_long(train, lo, len(train), cols=self.cols), val_size=7 * H)
 
     def predict(self, frame: pd.DataFrame, start: int) -> np.ndarray:
-        hist = _long(frame, max(0, start - 24 * 30), start)
-        fut = _long(frame, start, start + H, with_target=False)
+        hist = _long(frame, max(0, start - 24 * 30), start, cols=self.cols)
+        fut = _long(frame, start, start + H, with_target=False, cols=self.cols)
         out = self.nf.predict(df=hist, futr_df=fut)
         return out["NHITS"].to_numpy(dtype=float)[:H]
 
@@ -174,9 +178,10 @@ class MSTLForecaster(Forecaster):
 class TiDEForecaster(Forecaster):
     """TiDE (Darts) : encodeur dense, covariables du lendemain ; entraîné une fois par pli."""
 
-    def __init__(self, years: float = 3.0, epochs: int = 15, seed: int = 0):
+    def __init__(self, years: float = 3.0, epochs: int = 15, seed: int = 0, villes: bool = False):
         self.years, self.epochs, self.seed = years, epochs, seed
-        self.name = "TiDE (Darts)"
+        self.cols = COVARIATES_VILLES if villes else COVARIATES
+        self.name = "TiDE (Darts)" + (" + villes" if villes else "")
 
     @staticmethod
     def _series(frame: pd.DataFrame, cols: list[str]):
@@ -191,9 +196,9 @@ class TiDEForecaster(Forecaster):
         lo = max(0, len(train) - int(self.years * 8766))
         part = train.iloc[lo:]
         self.mu, self.sd = float(part[TARGET].mean()), float(part[TARGET].std())
-        self.cmu, self.csd = part[COVARIATES].mean(), part[COVARIATES].std().replace(0, 1)
+        self.cmu, self.csd = part[self.cols].mean(), part[self.cols].std().replace(0, 1)
         y = self._series(((part[[TARGET]] - self.mu) / self.sd), [TARGET])
-        c = self._series((part[COVARIATES] - self.cmu) / self.csd, COVARIATES)
+        c = self._series((part[self.cols] - self.cmu) / self.csd, self.cols)
         self.model = TiDEModel(
             input_chunk_length=168,
             output_chunk_length=H,
@@ -207,6 +212,6 @@ class TiDEForecaster(Forecaster):
     def predict(self, frame: pd.DataFrame, start: int) -> np.ndarray:
         part = frame.iloc[start - 168 : start + H]
         y = self._series((part[[TARGET]].iloc[:168] - self.mu) / self.sd, [TARGET])
-        c = self._series((part[COVARIATES] - self.cmu) / self.csd, COVARIATES)
+        c = self._series((part[self.cols] - self.cmu) / self.csd, self.cols)
         out = self.model.predict(n=H, series=y, future_covariates=c, verbose=False)
         return out.values().ravel()[:H] * self.sd + self.mu
