@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git libgomp1 &&
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 
 WORKDIR /projet
-COPY requirements-api.txt requirements-ml.txt overrides-ml.txt ./
+COPY requirements.txt requirements-ml.txt overrides-ml.txt ./
 RUN uv pip install torch==2.13.0 --index-url ${TORCH_INDEX}
 RUN uv pip install -r requirements-ml.txt --override overrides-ml.txt --prerelease=if-necessary-or-explicit
 

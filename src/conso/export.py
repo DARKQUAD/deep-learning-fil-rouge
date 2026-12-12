@@ -56,18 +56,70 @@ def check_equivalence(
     return diff
 
 
-def write_metadata(path: str | Path, cfg: NetConfig, spec: InputSpec, scaler: Scaler, **extra) -> Path:
-    """Métadonnées lues par l'API : normalisation, variables, horizon, versions."""
+CONTRACT_FEATURES = ["conso_mw", "temp", "sin_h", "cos_h", "sin_j", "cos_j", "ferie"]
+PSI_BINS = 10
+
+
+def reference_distribution(values: np.ndarray, bins: int = PSI_BINS) -> dict:
+    """Déciles d'entraînement d'une variable : la référence du PSI calculé en service."""
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    edges = np.unique(np.quantile(values, np.linspace(0, 1, bins + 1)))
+    counts, _ = np.histogram(np.clip(values, edges[0], edges[-1]), bins=edges)
+    return {"bords": edges.round(4).tolist(), "parts": (counts / counts.sum()).round(6).tolist()}
+
+
+def reference_by_month(series) -> dict:
+    """Déciles d'entraînement mois par mois : le PSI d'une semaine se compare à la même saison.
+
+    Comparer une semaine d'hiver à la distribution de l'année entière donnerait une « dérive » chaque
+    semaine ; le cours recommande de comparer à la même saison.
+    """
+    return {
+        str(m): reference_distribution(series[series.index.month == m].to_numpy())
+        for m in sorted(set(series.index.month))
+    }
+
+
+def write_metadata(
+    path: str | Path,
+    cfg: NetConfig,
+    spec: InputSpec,
+    scaler: Scaler,
+    model_name: str,
+    git_hash: str,
+    **extra,
+) -> dict:
+    """``meta.json`` : l'étiquette lue par l'API (contrat J4) et par la surveillance.
+
+    ``mu``/``sigma`` (7 valeurs, dans l'ordre de ``features``) et ``mu_f``/``sigma_f`` (6 valeurs, le
+    lendemain) sont les statistiques du train, relues par l'API pour normaliser.
+    """
+    from datetime import datetime
+
+    from .windows import FEATURE_SETS
+
+    pos = [scaler.columns.index(c) for c in spec.past_cols]
+    mu, sd = np.asarray(scaler.mean)[pos], np.asarray(scaler.std)[pos]
+    contract = list(spec.covariates) == FEATURE_SETS["contrat"]
     meta = {
+        "model": model_name,
+        "window": spec.window,
         "horizon": 24,
+        "features": CONTRACT_FEATURES if contract else spec.past_cols,
+        "onnx": "model.onnx",
+        "mu": mu.round(6).tolist(),
+        "sigma": sd.round(6).tolist(),
+        "mu_f": mu[1:].round(6).tolist(),
+        "sigma_f": sd[1:].round(6).tolist(),
+        "git_hash": git_hash,
+        "exported_at": datetime.now().isoformat(timespec="seconds"),
+        "colonnes_internes": spec.past_cols,
         "config": cfg.to_params(),
         "spec": spec.to_dict(),
-        "past_cols": spec.past_cols,
-        "future_cols": spec.future_cols,
         "scaler": {"columns": scaler.columns, "mean": scaler.mean, "std": scaler.std},
-        "history_hours_required": spec.window + 72,  # +72 h pour la moyenne glissante de température
         **extra,
     }
     path = Path(path)
     path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    return path
+    return meta

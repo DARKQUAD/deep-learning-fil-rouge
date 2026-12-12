@@ -6,7 +6,7 @@
 #   uv pip install --no-deps -e .
 # overrides-ml.txt force chronos-forecasting 3.0 (Chronos-3) : la dernière AutoGluon la refuse par prudence,
 # mais n'utilise que des modules toujours présents en 3.0 (chronos2, chronos_bolt) ; testé dans tests/.
-# API (non épinglée ici : l'image de l'API garde ses versions exactes dans requirements-api.txt)
+# API (non épinglée ici : l'image de l'API garde ses versions exactes dans requirements.txt)
 numpy==2.5.5
 pandas==2.3.3
 onnxruntime==1.32.0

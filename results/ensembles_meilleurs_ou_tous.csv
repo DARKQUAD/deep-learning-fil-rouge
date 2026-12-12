@@ -1,0 +1,13 @@
+stratégie,MAE dev (validation croisée),MAE test 2024,modèles (choix sur tout le dev)
+"tous les modèles (15), moyenne simple",835,776,"AutoGluon Tabular best (écart veille), CNN-1D, GRU, MLP fenêtré, MSTL 24 h + 168 h (Nixtla statsforecast), NHITS (Nixtla neuralforecast), SARIMA (1,0,1)(1,1,1)24, SARIMAX (1,0,1)(1,1,1)24 + temp., calendrier, SARIMAX (1,0,1)(1,1,1)24 + température, TiDE (Darts), TimesFM-3.0 zéro-shot, chronos-3-base zéro-shot, chronos-3-large zéro-shot, chronos-3-small zéro-shot, moirai-1.1-R-base zéro-shot"
+"tous les modèles (15), médiane",754,646,"AutoGluon Tabular best (écart veille), CNN-1D, GRU, MLP fenêtré, MSTL 24 h + 168 h (Nixtla statsforecast), NHITS (Nixtla neuralforecast), SARIMA (1,0,1)(1,1,1)24, SARIMAX (1,0,1)(1,1,1)24 + temp., calendrier, SARIMAX (1,0,1)(1,1,1)24 + température, TiDE (Darts), TimesFM-3.0 zéro-shot, chronos-3-base zéro-shot, chronos-3-large zéro-shot, chronos-3-small zéro-shot, moirai-1.1-R-base zéro-shot"
+"tous sauf les faibles (MAE dev ≤ 1,5 × le meilleur)",660,578,"AutoGluon Tabular best (écart veille), CNN-1D, GRU, MLP fenêtré, NHITS (Nixtla neuralforecast), TiDE (Darts), TimesFM-3.0 zéro-shot, chronos-3-base zéro-shot, chronos-3-large zéro-shot, chronos-3-small zéro-shot"
+les 1 meilleurs sur le dev,806,673,GRU
+les 2 meilleurs sur le dev,723,616,"GRU, CNN-1D"
+les 3 meilleurs sur le dev,664,580,"GRU, CNN-1D, TiDE (Darts)"
+les 4 meilleurs sur le dev,616,574,"GRU, CNN-1D, TiDE (Darts), AutoGluon Tabular best (écart veille)"
+les 5 meilleurs sur le dev,632,547,"GRU, CNN-1D, TiDE (Darts), AutoGluon Tabular best (écart veille), chronos-3-base zéro-shot"
+les 6 meilleurs sur le dev,635,544,"GRU, CNN-1D, TiDE (Darts), AutoGluon Tabular best (écart veille), chronos-3-base zéro-shot, NHITS (Nixtla neuralforecast)"
+les 7 meilleurs sur le dev,671,545,"GRU, CNN-1D, TiDE (Darts), AutoGluon Tabular best (écart veille), chronos-3-base zéro-shot, NHITS (Nixtla neuralforecast), chronos-3-small zéro-shot"
+les 8 meilleurs sur le dev,678,561,"GRU, CNN-1D, TiDE (Darts), AutoGluon Tabular best (écart veille), chronos-3-base zéro-shot, NHITS (Nixtla neuralforecast), chronos-3-small zéro-shot, chronos-3-large zéro-shot"
+sélection gloutonne (complémentarité),609,573,"TiDE (Darts) (24%), CNN-1D (24%), NHITS (Nixtla neuralforecast) (20%), chronos-3-base zéro-shot (16%), GRU (8%), SARIMAX (1,0,1)(1,1,1)24 + temp., calendrier (8%)"

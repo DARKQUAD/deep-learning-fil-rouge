@@ -1,0 +1,18 @@
+{
+  "kind": "lstm",
+  "nom": "lstm_h64_w168",
+  "dev_MAE": null,
+  "n_essais": 0,
+  "params": {
+    "lr": 0.0014863719549367024,
+    "hidden": 64,
+    "dropout": 0.1257102380313655,
+    "weight_decay": 5.462435288042384e-06,
+    "residuel": true,
+    "features": "complet",
+    "window": 168,
+    "years": 5.0,
+    "layers": 2
+  },
+  "note": "non réglé par Optuna : réglage du GRU repris, 64 neurones cachés, fenêtre de 168 h"
+}

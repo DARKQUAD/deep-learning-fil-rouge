@@ -89,3 +89,12 @@ def test_surveillance_sans_champion_demande_un_entrainement(frame, tmp_path):
     assert d["decision"] == "reentrainer" and d["raisons"] == ["aucun champion"]
     assert d["mae_veille"] > 0 and np.isfinite(d["mae_veille"])
     assert sub[TARGET].notna().all()
+
+
+def test_psi_stable_pour_la_meme_distribution_et_alerte_si_decalee():
+    from conso.export import reference_distribution
+
+    rng = np.random.default_rng(0)
+    ref = reference_distribution(rng.normal(10, 5, 20_000))
+    assert retrain.psi(ref, rng.normal(10, 5, 5_000)) < 0.1
+    assert retrain.psi(ref, rng.normal(14, 5, 5_000)) > 0.25  # +4 °C : alerte

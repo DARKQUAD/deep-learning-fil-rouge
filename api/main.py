@@ -1,39 +1,47 @@
-"""API d'inférence : ``/health`` et ``/predict`` (prévision des 24 prochaines heures)."""
+"""API du service : ``/health`` et ``/predict`` (les 24 prochaines heures et la version du modèle).
+
+Le modèle (``models/meta.json`` et, pour un réseau, ``models/model.onnx``) est chargé une fois au
+démarrage ; le journal note la version chargée puis la latence de chaque requête.
+"""
 
 from __future__ import annotations
 
+import logging
+import os
+import sys
+import time
 from contextlib import asynccontextmanager
-from functools import lru_cache
-from typing import Annotated
+from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, Request
 
-from .schemas import Health, HourForecast, ModelInfo, PredictRequest, PredictResponse
-from .service import Forecaster, InputError
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
+from inference import charger_session, lire_meta, predire  # noqa: E402
 
-@lru_cache(maxsize=1)
-def get_forecaster() -> Forecaster:
-    return Forecaster()
+from .schemas import Health, PredictRequest, PredictResponse  # noqa: E402
+
+MODELS = Path(os.environ.get("CONSO_MODELS_DIR", ROOT / "models"))
+log = logging.getLogger("conso.api")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
-    get_forecaster()  # charge le modèle au démarrage : une erreur de modèle empêche le service de démarrer
+async def lifespan(app: FastAPI):
+    meta = lire_meta(MODELS)
+    app.state.meta = meta
+    app.state.session = charger_session(MODELS, meta)
+    log.info("modèle chargé model=%s version=%s", meta["model"], meta["git_hash"])
     yield
 
 
 app = FastAPI(
     title="Prévision J+1 de la consommation électrique française",
-    description=(
-        "Prévision horaire des 24 prochaines heures (MW) à partir de l'historique et de la météo prévue."
-    ),
+    description="À minuit, les 24 prochaines heures (MW), à partir des 7 derniers jours et du lendemain.",
     version="1.0.0",
     lifespan=lifespan,
 )
-
-
-ModelDep = Annotated[Forecaster, Depends(get_forecaster)]
 
 
 @app.get("/", include_in_schema=False)
@@ -42,38 +50,14 @@ def root() -> dict:
 
 
 @app.get("/health", response_model=Health)
-def health(model: ModelDep) -> Health:
-    # Vérifie vraiment le modèle : une inférence sur des zéros doit renvoyer 24 valeurs finies.
-    import numpy as np
-
-    past = np.zeros((1, model.spec.window, len(model.spec.past_cols)), dtype=np.float32)
-    fut = np.zeros((1, 24, len(model.spec.future_cols)), dtype=np.float32)
-    out = model.session.run(["y"], {"past": past, "fut": fut})[0]
-    if out.shape != (1, 24) or not np.isfinite(out).all():
-        raise HTTPException(status_code=503, detail="le modèle ne répond pas correctement")
-    return Health(statut="ok", modele=ModelInfo(**model.info))
+def health() -> Health:
+    return Health(status="ok")
 
 
 @app.post("/predict", response_model=PredictResponse)
-def predict(req: PredictRequest, model: ModelDep) -> PredictResponse:
-    try:
-        p = model.predict(
-            [h.model_dump() for h in req.historique], [m.model_dump() for m in req.previsions_meteo]
-        )
-    except InputError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    rows = [
-        HourForecast(
-            datetime=ts.to_pydatetime(),
-            consommation_mw=round(float(v), 1),
-            borne_basse_mw=None if p.low is None else round(float(p.low[i]), 1),
-            borne_haute_mw=None if p.high is None else round(float(p.high[i]), 1),
-        )
-        for i, (ts, v) in enumerate(zip(p.index, p.values, strict=True))
-    ]
-    return PredictResponse(
-        debut=p.start.to_pydatetime(),
-        previsions=rows,
-        modele=ModelInfo(**model.info),
-        alertes_derive=p.alerts,
-    )
+def predict(req: PredictRequest, request: Request) -> PredictResponse:
+    t0 = time.perf_counter()
+    meta = request.app.state.meta
+    forecast = predire(request.app.state.session, meta, req.history, req.future)
+    log.info("predict model=%s latence_ms=%.1f", meta["model"], 1000 * (time.perf_counter() - t0))
+    return PredictResponse(forecast_mw=[round(v, 1) for v in forecast], model_version=meta["git_hash"])

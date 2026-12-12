@@ -5,8 +5,10 @@ Utilisé par le DAG Airflow (``airflow/dags/conso_reentrainement.py``) et par ``
 1. **Dérive** : sur les ``jours`` derniers jours connus, MAE du champion (ONNX) comparée à la naïve
    « veille » et à sa MAE de référence (test 2024) ; part des températures hors de la plage vue à
    l'entraînement.
-2. **Décision** : ré-entraîner si on le force, si la MAE du champion dépasse 1,25 × sa référence,
-   s'il ne bat plus la naïve, si plus de 5 % des températures sont hors plage, ou chaque lundi.
+2. **Décision** : ré-entraîner si on le force, si le PSI de la température ou de la consommation
+   (semaine comparée au même mois des années d'entraînement) dépasse 0,25, si la MAE du champion
+   dépasse 1,25 × sa référence, s'il ne bat plus la naïve, si plus de 5 % des températures sont
+   hors plage, ou chaque lundi.
 3. **Challenger** : même famille et même réglage, entraîné sur tout ce qui précède les
    ``jours_validation`` derniers jours, puis mesuré sur ces jours (jamais vus). Il est **promu** s'il
    bat la naïve et ne dégrade pas le champion de plus de 5 % sur ces mêmes jours ; il est alors
@@ -37,6 +39,18 @@ ROOT = Path(__file__).resolve().parents[2]
 SEUIL_DEGRADATION = 1.25
 SEUIL_HORS_PLAGE = 0.05
 TOLERANCE_PROMOTION = 1.05
+SEUIL_PSI = 0.25  # < 0,1 stable ; 0,1 à 0,25 dérive modérée ; > 0,25 dérive forte
+
+
+def psi(reference: dict, values: np.ndarray, eps: float = 1e-4) -> float:
+    """Population Stability Index des ``values`` récentes par rapport aux déciles d'entraînement."""
+    edges = np.asarray(reference["bords"], dtype=float)
+    expected = np.asarray(reference["parts"], dtype=float)
+    values = np.asarray(values, dtype=float)
+    counts, _ = np.histogram(np.clip(values[np.isfinite(values)], edges[0], edges[-1]), bins=edges)
+    actual = counts / max(counts.sum(), 1)
+    e, a = np.clip(expected, eps, None), np.clip(actual, eps, None)
+    return float(np.sum((a - e) * np.log(a / e)))
 
 
 def models_dir() -> Path:
@@ -50,7 +64,7 @@ class OnnxForecaster(Forecaster):
         import onnxruntime as ort
 
         model_dir = Path(model_dir)
-        self.meta = json.loads((model_dir / "metadata.json").read_text(encoding="utf-8"))
+        self.meta = json.loads((model_dir / "meta.json").read_text(encoding="utf-8"))
         self.session = ort.InferenceSession(str(model_dir / "model.onnx"), providers=["CPUExecutionProvider"])
         s, sc = self.meta["spec"], self.meta["scaler"]
         self.spec = InputSpec(window=s["window"], covariates=s["covariates"], use_future=s["use_future"])
@@ -90,7 +104,7 @@ def surveiller(frame: pd.DataFrame, model_dir: Path, days: int = 7, force: bool 
         return out
     champ = OnnxForecaster(model_dir)
     mae = _mae(champ, frame, fold)
-    ref = champ.meta.get("mae_reference") or champ.meta.get("metriques_test_2024", {}).get("MAE")
+    ref = champ.meta.get("mae_reference") or (champ.meta.get("test_2024") or {}).get("MAE")
     lo, hi = champ.meta.get("plages_entrainement", {}).get("temperature_c", [-np.inf, np.inf])
     t = frame["temperature_c"].iloc[fold.train_end :]
     hors = float(((t < lo) | (t > hi)).mean())
@@ -103,9 +117,18 @@ def surveiller(frame: pd.DataFrame, model_dir: Path, days: int = 7, force: bool 
         reasons.append("ne bat plus la naïve veille")
     if hors > SEUIL_HORS_PLAGE:
         reasons.append(f"{hors:.0%} des températures hors plage d'entraînement")
+    month = str(frame.index[-1].month)
+    psis = {
+        c: psi(ref_c[month], frame[c].iloc[fold.train_end :].to_numpy())
+        for c, ref_c in champ.meta.get("reference_psi", {}).items()
+        if month in ref_c
+    }
+    for c, v in psis.items():
+        if v > SEUIL_PSI:
+            reasons.append(f"PSI {c} = {v:.2f} > {SEUIL_PSI}")
     if frame.index[-1].dayofweek == 6:  # données jusqu'au dimanche soir : ré-entraînement hebdomadaire
         reasons.append("ré-entraînement hebdomadaire")
-    out.update(mae_champion=mae, mae_reference=ref, part_hors_plage=hors)
+    out.update(mae_champion=mae, mae_reference=ref, part_hors_plage=hors, psi=psis)
     out["decision"] = "reentrainer" if reasons else "rien"
     return out
 
@@ -113,7 +136,7 @@ def surveiller(frame: pd.DataFrame, model_dir: Path, days: int = 7, force: bool 
 def _config(kind: str | None, model_dir: Path, rapide: bool):
     from .nets import NetConfig
 
-    meta_path = model_dir / "metadata.json"
+    meta_path = model_dir / "meta.json"
     if kind is None and meta_path.exists():
         params = json.loads(meta_path.read_text(encoding="utf-8"))["config"]
         cfg = NetConfig(**params)
@@ -138,7 +161,7 @@ def reentrainer(
     import torch
 
     from . import tracking
-    from .export import check_equivalence, export_onnx, write_metadata
+    from .export import check_equivalence, export_onnx, reference_by_month, write_metadata
     from .nets import NetForecaster, train_net
 
     cfg = _config(kind, model_dir, rapide)
@@ -171,35 +194,32 @@ def reentrainer(
         # puis remplacement du champion (l'API ne voit jamais un dossier à moitié écrit).
         model, scaler, hist = train_net(frame, cfg)
         spec = cfg.spec()
-        old = json.loads((model_dir / "metadata.json").read_text(encoding="utf-8")) if has_champ else {}
+        old = json.loads((model_dir / "meta.json").read_text(encoding="utf-8")) if has_champ else {}
         tmp = Path(tempfile.mkdtemp(prefix="champion_"))
         torch.save({"state_dict": model.cpu().state_dict(), "config": cfg.to_params()}, tmp / "model.pt")
         onnx_path = export_onnx(model, spec, tmp / "model.onnx")
         diff = check_equivalence(model, onnx_path, spec)
-        y = frame[TARGET].iloc[-int(cfg.years * 365.25 * 24) :]
-        t = frame["temperature_c"].iloc[-int(cfg.years * 365.25 * 24) :]
+        recent = frame.iloc[-int(cfg.years * 365.25 * 24) :]
         write_metadata(
-            tmp / "metadata.json",
+            tmp / "meta.json",
             cfg,
             spec,
             scaler,
-            nom=NetForecaster.LABELS[cfg.kind],
-            version=old.get("version", "1.0.0"),
+            model_name=old.get("model", f"{cfg.kind}_{cfg.features}"),
             git_hash=tracking.git_hash(),
             mlflow_run_id=r.info.run_id,
             entraine_jusqu_au=str(frame.index[-1]),
             n_params=int(hist.attrs["n_params"]),
             mae_reference=mae_cand,
-            metriques_test_2024=old.get("metriques_test_2024", {}),
-            intervalle=old.get("intervalle"),
+            test_2024=old.get("test_2024"),
             plages_entrainement={
-                TARGET: [float(y.quantile(0.005)), float(y.quantile(0.995))],
-                "temperature_c": [float(t.quantile(0.005)), float(t.quantile(0.995))],
+                c: [float(recent[c].quantile(q)) for q in (0.005, 0.995)] for c in (TARGET, "temperature_c")
             },
+            reference_psi={c: reference_by_month(recent[c]) for c in (TARGET, "temperature_c")},
             ecart_onnx_pytorch=diff,
             source="ré-entraînement Airflow",
         )
-        for f in ("model.onnx", "metadata.json"):
+        for f in ("model.onnx", "meta.json"):
             mlflow.log_artifact(str(tmp / f), artifact_path="champion")
         if model_dir.exists():
             shutil.rmtree(model_dir)

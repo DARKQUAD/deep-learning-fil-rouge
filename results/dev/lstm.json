@@ -1,24 +1,24 @@
 {
   "name": "LSTM",
-  "MAE": 825.2809325313964,
-  "RMSE": 1055.7226524469054,
-  "MAPE": 1.7317949120750549,
-  "biais": 373.59689155309195,
-  "fit_seconds": 114.8892108,
-  "n_params": 86616,
+  "MAE": 786.1208136587828,
+  "RMSE": 1036.4452855957259,
+  "MAPE": 1.676775222199156,
+  "biais": 280.4951414602257,
+  "fit_seconds": 205.30328500001633,
+  "n_params": 516376,
   "config": {
     "kind": "lstm",
     "window": 168,
-    "features": "complet",
+    "features": "complet+villes",
     "use_future": true,
     "residuel": true,
-    "hidden": 64,
-    "layers": 2,
-    "dropout": 0.1257102380313655,
+    "hidden": 256,
+    "layers": 1,
+    "dropout": 0.2859575289048081,
     "channels": 64,
     "kernel": 3,
-    "lr": 0.0014863719549367024,
-    "weight_decay": 5.462435288042384e-06,
+    "lr": 0.0006033076895111529,
+    "weight_decay": 2.9443736793678898e-06,
     "batch": 256,
     "epochs": 40,
     "patience": 6,
@@ -27,5 +27,5 @@
     "dev_days": 14,
     "seed": 0
   },
-  "mlflow_run_id": "a476cb662b184b71b8642b7db5d7c18d"
+  "mlflow_run_id": "19c46be4823249d9aa0e8eecf5a35f4b"
 }

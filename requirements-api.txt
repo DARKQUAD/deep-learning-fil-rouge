@@ -1,8 +1,0 @@
-# Image de production : inférence ONNX seule, sans PyTorch (versions épinglées).
-numpy==2.5.5
-pandas==2.3.3
-holidays==0.109
-onnxruntime==1.32.0
-fastapi==0.165.0
-uvicorn[standard]==0.54.0
-pydantic==2.14.4

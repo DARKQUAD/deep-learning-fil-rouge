@@ -1,0 +1,26 @@
+{
+  "model": "naive_veille",
+  "window": 168,
+  "horizon": 24,
+  "features": [
+    "conso_mw",
+    "temp",
+    "sin_h",
+    "cos_h",
+    "sin_j",
+    "cos_j",
+    "ferie"
+  ],
+  "encodage": {
+    "heure": "heure locale (Europe/Paris), 0 à 23",
+    "sin_h": "sin(2*pi*heure/24)",
+    "cos_h": "cos(2*pi*heure/24)",
+    "sin_j": "sin(2*pi*jour/7), jour = 0 le lundi",
+    "cos_j": "cos(2*pi*jour/7)",
+    "ferie": "1 si jour férié en France métropolitaine, sinon 0",
+    "temp": "température moyenne France (°C) ; pour le lendemain, la prévision météo"
+  },
+  "git_hash": "1646608",
+  "exported_at": "2026-12-12T10:54:29",
+  "onnx": null
+}

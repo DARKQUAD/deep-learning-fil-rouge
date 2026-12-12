@@ -1,75 +1,47 @@
-"""Schémas Pydantic de l'API (entrées validées, erreurs 422 explicites)."""
+"""Schémas Pydantic du contrat : une forme incorrecte reçoit un 422 avec le champ fautif, jamais un 500."""
 
 from __future__ import annotations
 
-import datetime as dt
+import math
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-TEMP_BOUNDS = dict(ge=-30.0, le=50.0)
+Ligne7 = Annotated[list[float], Field(min_length=7, max_length=7)]
+Ligne6 = Annotated[list[float], Field(min_length=6, max_length=6)]
 
 
-class Meteo(BaseModel):
-    """Température d'une heure (moyenne nationale, et par ville si le modèle l'utilise)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    datetime: dt.datetime = Field(description="ISO 8601 avec fuseau, ex. 2024-12-31T23:00:00+01:00")
-    temperature_c: float = Field(**TEMP_BOUNDS, description="Température moyenne France (°C)")
-    temp_paris: float | None = Field(None, **TEMP_BOUNDS)
-    temp_lyon: float | None = Field(None, **TEMP_BOUNDS)
-    temp_marseille: float | None = Field(None, **TEMP_BOUNDS)
-    temp_lille: float | None = Field(None, **TEMP_BOUNDS)
-    temp_bordeaux: float | None = Field(None, **TEMP_BOUNDS)
-    temp_nantes: float | None = Field(None, **TEMP_BOUNDS)
-    temp_strasbourg: float | None = Field(None, **TEMP_BOUNDS)
-    temp_toulouse: float | None = Field(None, **TEMP_BOUNDS)
-
-    @field_validator("datetime")
-    @classmethod
-    def with_timezone(cls, v: dt.datetime) -> dt.datetime:
-        if v.tzinfo is None:
-            raise ValueError("l'horodatage doit préciser son fuseau (ex. +01:00)")
-        return v
-
-
-class Observation(Meteo):
-    """Une heure passée : météo observée et consommation réalisée."""
-
-    consommation_mw: float = Field(gt=10_000, lt=150_000, description="Consommation réalisée (MW)")
+def _finies(rows: list[list[float]]) -> list[list[float]]:
+    for i, row in enumerate(rows):
+        if not all(math.isfinite(v) for v in row):
+            raise ValueError(f"ligne {i} : valeur non finie (NaN ou infini)")
+    return rows
 
 
 class PredictRequest(BaseModel):
-    """Historique horaire continu, puis la météo prévue des 24 heures à prévoir."""
+    """Ce que le client connaît à minuit."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": (
+                "history : 168 h x [consommation MW, température °C, sin_h, cos_h, sin_j, cos_j, férié] ; "
+                "future : 24 h x les 6 mêmes variables sans la consommation."
+            )
+        },
+    )
 
-    historique: list[Observation] = Field(min_length=1, max_length=24 * 60)
-    previsions_meteo: list[Meteo] = Field(min_length=24, max_length=24)
+    history: list[Ligne7] = Field(min_length=168, max_length=168, description="168 lignes x 7")
+    future: list[Ligne6] = Field(min_length=24, max_length=24, description="24 lignes x 6")
 
-
-class HourForecast(BaseModel):
-    datetime: dt.datetime
-    consommation_mw: float
-    borne_basse_mw: float | None = None
-    borne_haute_mw: float | None = None
-
-
-class ModelInfo(BaseModel):
-    nom: str
-    version: str
-    git_hash: str
-    mlflow_run_id: str | None = None
-    entraine_jusqu_au: str | None = None
+    _check_history = field_validator("history")(_finies)
+    _check_future = field_validator("future")(_finies)
 
 
 class PredictResponse(BaseModel):
-    debut: dt.datetime
-    previsions: list[HourForecast]
-    modele: ModelInfo
-    alertes_derive: list[str] = []
+    forecast_mw: list[float] = Field(min_length=24, max_length=24, description="24 valeurs (MW)")
+    model_version: str = Field(description="hash Git lu dans models/meta.json")
 
 
 class Health(BaseModel):
-    statut: str
-    modele: ModelInfo
+    status: str

@@ -1,16 +1,13 @@
+"""Les tests du service (``test_api.py``) tournent avec ``requirements.txt`` seul, comme dans le workflow.
+
+Les tests de l'entraînement (``entrainement/``) demandent en plus pandas, PyTorch et le paquet ``conso``
+(``requirements-dev.txt``) : sans eux, ils ne sont pas collectés.
+"""
+
 from __future__ import annotations
 
-import pandas as pd
-import pytest
+import importlib.util
 
-from conso.features import build_frame, load_raw
-
-
-@pytest.fixture(scope="session")
-def raw() -> pd.DataFrame:
-    return load_raw()
-
-
-@pytest.fixture(scope="session")
-def frame(raw) -> pd.DataFrame:
-    return build_frame(raw)
+collect_ignore = (
+    [] if all(importlib.util.find_spec(m) for m in ("torch", "pandas", "conso")) else ["entrainement"]
+)

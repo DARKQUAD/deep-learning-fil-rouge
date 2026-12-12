@@ -1,18 +1,17 @@
 {
   "kind": "lstm",
-  "nom": "lstm_h64_w168",
-  "dev_MAE": null,
-  "n_essais": 0,
+  "dev_MAE": 786.1208136587828,
+  "n_essais": 20,
+  "n_elagues": 3,
   "params": {
-    "lr": 0.0014863719549367024,
-    "hidden": 64,
-    "dropout": 0.1257102380313655,
-    "weight_decay": 5.462435288042384e-06,
+    "lr": 0.0006033076895111529,
+    "hidden": 256,
+    "dropout": 0.2859575289048081,
+    "weight_decay": 2.9443736793678898e-06,
     "residuel": true,
-    "features": "complet",
+    "features": "complet+villes",
     "window": 168,
     "years": 5.0,
-    "layers": 2
-  },
-  "note": "non réglé par Optuna : réglage du GRU repris, 64 neurones cachés, fenêtre de 168 h"
+    "layers": 1
+  }
 }

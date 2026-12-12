@@ -25,6 +25,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = ROOT / "configs"
 
 
+FEATURE_CHOICES = ["complet", "complet+villes"]
+
+
 def suggest(trial: optuna.Trial, kind: str) -> NetConfig:
     cfg = NetConfig(
         kind=kind,
@@ -33,7 +36,7 @@ def suggest(trial: optuna.Trial, kind: str) -> NetConfig:
         dropout=trial.suggest_float("dropout", 0.0, 0.3),
         weight_decay=trial.suggest_float("weight_decay", 1e-6, 1e-3, log=True),
         residuel=trial.suggest_categorical("residuel", [True, False]),
-        features=trial.suggest_categorical("features", ["complet", "complet+villes"]),
+        features=trial.suggest_categorical("features", FEATURE_CHOICES),
         window=trial.suggest_categorical("window", [168, 336]),
         years=trial.suggest_categorical("years", [2.0, 3.0, 5.0]),
     )
@@ -94,7 +97,7 @@ def tune(kind: str, n_trials: int, frame, folds) -> dict:
                 "dropout": 0.1,
                 "weight_decay": 1e-4,
                 "residuel": True,
-                "features": "complet",
+                "features": FEATURE_CHOICES[0],
                 "window": 168,
                 "years": 3.0,
                 **({"layers": 1} if kind in ("gru", "lstm") else {}),
@@ -126,7 +129,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--kinds", nargs="+", default=["gru", "cnn", "mlp", "lstm"])
     parser.add_argument("--trials", type=int, default=16)
+    parser.add_argument("--features", nargs="+", help="jeux de variables proposés à Optuna")
     args = parser.parse_args()
+    if args.features:
+        FEATURE_CHOICES[:] = args.features
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     frame = load_frame()
     folds = dev_folds(frame.index)
