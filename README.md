@@ -251,8 +251,16 @@ temps de calcul). TimeGPT (Nixtla) est exclu : c'est une API payante à crédits
 
 Par gain attendu, du plus sûr au plus spéculatif :
 
-1. **Servir un ensemble.** CNN + GRU + TiDE exportés en ONNX et moyennés dans le service : environ 600 MW
-   attendus, sans PyTorch. Chronos-3 et AutoGluon restent hors de portée d'une image < 1 Go.
+1. **Servir un ensemble.** Moyennes de modèles mesurées sur le dev (MAE) :
+   - réseaux déjà servables avec le contrat : CNN contrat+temp + GRU contrat = 672, contre 697 pour le
+     CNN seul ; ajouter le CNN contrat donne 671 ;
+   - avec TiDE et NHITS : 616 (CNN contrat+temp + GRU contrat + TiDE + NHITS). Leurs erreurs sont
+     peu corrélées à celles de nos réseaux (0,4 à 0,65, contre 0,75 à 0,87 entre nos réseaux), d'où le
+     gain. Mais ils utilisent le jour de l'année, les ponts et la fin d'année, que le contrat ne transmet
+     pas (pas de date). Il faudrait les réentraîner avec les seules variables du contrat, puis les
+     exporter en ONNX.
+   Ces scores choisissent la meilleure combinaison parmi 127 sur le dev lui-même : ils sont un peu
+   optimistes, et seule la combinaison retenue serait mesurée au test.
 2. **Supprimer l'approximation des moyennes glissantes** (environ 12 MW) : soit allonger l'historique
    de température du contrat (240 h), soit n'utiliser les moyennes que sur les 24 h à prévoir.
 3. **La météo prévue à l'entraînement** : apprendre sur des températures prévues plutôt qu'observées,
