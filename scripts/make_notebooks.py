@@ -238,8 +238,9 @@ pd.DataFrame({k: {"MAE dev": v["dev_MAE"], "essais": v["n_essais"], "élagués":
     (
         "code",
         """\
-fig, axes = plt.subplots(1, len(configs), figsize=(4 * len(configs), 3), sharey=True)
-for ax, k in zip(np.atleast_1d(axes), configs):
+tuned = [k for k in configs if (ROOT / "configs" / f"optuna_{k}.csv").exists()]  # MLP : réglage interrompu
+fig, axes = plt.subplots(1, len(tuned), figsize=(4 * len(tuned), 3), sharey=True)
+for ax, k in zip(np.atleast_1d(axes), tuned):
     t = pd.read_csv(ROOT / "configs" / f"optuna_{k}.csv")
     t = t[t["state"] == "COMPLETE"]
     ax.plot(t["number"], t["value"], "o", alpha=0.5); ax.plot(t["number"], t["value"].cummin(), "r-")

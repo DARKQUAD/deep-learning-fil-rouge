@@ -1,0 +1,9 @@
+channels:
+- conda-forge
+dependencies:
+- python=3.12.11
+- pip
+- pip:
+  - mlflow==3.18.0
+  - torch
+name: mlflow-env

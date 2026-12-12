@@ -1,0 +1,31 @@
+{
+  "name": "LSTM [contrat]",
+  "MAE": 711.4139169583482,
+  "RMSE": 1021.9397085341477,
+  "MAPE": 1.4248808858206787,
+  "biais": 186.91042629879828,
+  "fit_seconds": 998.7071526000218,
+  "n_params": 380184,
+  "config": {
+    "kind": "lstm",
+    "window": 168,
+    "features": "contrat",
+    "use_future": true,
+    "residuel": true,
+    "hidden": 256,
+    "layers": 1,
+    "dropout": 0.2859575289048081,
+    "channels": 64,
+    "kernel": 3,
+    "lr": 0.0006033076895111529,
+    "weight_decay": 2.9443736793678898e-06,
+    "batch": 256,
+    "epochs": 40,
+    "patience": 6,
+    "clip": 1.0,
+    "years": 5.0,
+    "dev_days": 14,
+    "seed": 0
+  },
+  "mlflow_run_id": "eb17cf4816e7428f8bb6c9542edb6dba"
+}
